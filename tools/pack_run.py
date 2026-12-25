@@ -5,7 +5,10 @@ rows=h['rows'][::3]; rd=lambda v:float(f'{v:.4g}'); cols={k:[rd(r[k]) for r in r
 lv={n:[rd(r['levers'][i]) for r in h['rows'][::12]] for i,n in enumerate(h['levers'])}
 new=collections.Counter((e[0]//12*12,e[1]) for e in h['new'])
 NAME=dict(tax_income='income tax',tax_top='top income tax',tax_wealth='wealth tax',tax_property='building tax',tax_land='land tax',tax_sales='sales tax',tax_payroll='payroll tax',tax_profit='profit tax',tax_vacant='empty-home tax',safety='police and fire budget',mitigation='fire and flood defence',education='school budget',health='health budget',housing='public housing budget',infra='infrastructure budget',courts='courts and press budget',ubi='basic income',welfare='minimum income',rent_cap='rent cap',upzone='building allowance',inclusion='affordable-unit share',min_wage='minimum wage',immigration='openness of the border',own_cap='landlord size limit',surveil='surveillance')
+import re
 def human(t):
+    t=re.sub(r'(\d+\.\d{3,})(M?)',lambda m:(f'${float(m[1]):.0f}M' if m[2] else f'{float(m[1]):.2f}'),t)
+    t=re.sub(r'\w+(?= [\d.]+ → )',lambda m:NAME.get(m[0],m[0].replace('_',' ')),t)
     w=t.rstrip().split(' ')
     if len(w)>=5 and w[-2]=='to' and w[-3] in NAME:
         k=w[-3];v=float(w[-1]); x=f'{v*100:.0f}%' if k.startswith('tax') or k in('inclusion','upzone','immigration','surveil') else (f'{v*100:.0f}% a year' if v<.995 else 'no limit') if k=='rent_cap' else (f'{v*10:.1f}% of homes' if v<.995 else 'no limit') if k=='own_cap' else f'${v:.0f}'+('/hour' if k=='min_wage' else ' a month each')

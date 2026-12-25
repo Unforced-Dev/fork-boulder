@@ -1,0 +1,8 @@
+28f633c3e762d107603d909d8930b2db  constitutions/canyon.rhai
+292f2ad28644d549b2c6b658af00281f  constitutions/commons.rhai
+29269d39366f9f1c3e5b5288dbdbb919  constitutions/georgia.rhai
+63d1bf0cf854cc6b0fb3761cb426af17  constitutions/lot.rhai
+1a56b9edbd0166e5ff74fcf70c3b0ad7  constitutions/madison.rhai
+fecfd0a8e38df4c9ed89f11355618c10  constitutions/oracle.rhai
+9bc963973f88301f81cb759dca7c56d0  constitutions/status_quo.rhai
+b62e0a07bd3a4cfd98f723d0689024da  constitutions/swiss.rhai
