@@ -6,13 +6,13 @@ pub struct Lever { pub name: &'static str, pub lo: f64, pub hi: f64, pub def: f6
 macro_rules! l { ($n:expr,$lo:expr,$hi:expr,$d:expr,$u:expr,$w:expr,$s:expr,$doc:expr) => { Lever{name:$n,lo:$lo,hi:$hi,def:$d,us:$u,w:$w,sal:$s,doc:$doc} } }
 pub const N: usize = 25;
 pub static LEVERS: [Lever; N] = [
- l!("tax_income",0.0,0.6,0.14,0.18,[0.24,-0.16,0.0,0.03,0.0,0.0,-0.03,0.0,0.0,-0.06],1.0,"flat rate on income above $1,500/month per person"),
- l!("tax_top",0.0,0.6,0.10,0.10,[0.24,-0.24,0.0,0.0,0.03,0.0,-0.14,0.04,0.0,0.05],0.9,"extra rate on household income above $15,000/month"),
+ l!("tax_income",0.0,0.6,0.12,0.18,[0.24,-0.16,0.0,0.03,0.0,0.0,-0.03,0.0,0.0,-0.06],1.0,"flat rate on income above $1,500/month per person"),
+ l!("tax_top",0.0,0.6,0.08,0.10,[0.24,-0.24,0.0,0.0,0.03,0.0,-0.14,0.04,0.0,0.05],0.9,"extra rate on household income above $15,000/month"),
  l!("tax_wealth",0.0,0.08,0.0,0.0,[0.09,-0.16,0.0,0.0,0.03,-0.02,-0.09,0.04,-0.02,0.04],0.6,"yearly rate on household cash wealth above $1M"),
  l!("tax_property",0.0,0.05,0.006,0.006,[0.17,-0.06,0.02,0.0,0.05,-0.07,-0.02,0.02,-0.05,0.02],0.8,"yearly rate on the value of buildings (not land)"),
  l!("tax_land",0.0,0.10,0.0,0.0,[0.08,-0.07,0.06,0.0,0.05,-0.06,-0.02,0.02,-0.04,0.02],0.5,"yearly rate on land value; does not discourage building"),
  l!("tax_sales",0.0,0.25,0.088,0.088,[0.30,0.03,0.0,0.02,-0.03,0.02,0.03,-0.03,0.0,-0.08],0.6,"rate on spending in town"),
- l!("tax_payroll",0.0,0.35,0.10,0.10,[0.27,-0.09,-0.03,0.0,0.0,0.0,-0.03,0.02,0.04,0.0],0.5,"rate on all wages paid in town, commuters included"),
+ l!("tax_payroll",0.0,0.35,0.08,0.10,[0.27,-0.09,-0.03,0.0,0.0,0.0,-0.03,0.02,0.04,0.0],0.5,"rate on all wages paid in town, commuters included"),
  l!("tax_profit",0.0,0.6,0.20,0.24,[0.36,-0.20,-0.05,0.0,0.03,0.0,-0.06,0.05,0.0,0.03],0.6,"rate on firm profits; drives firms away when high"),
  l!("tax_vacant",0.0,0.25,0.0,0.0,[0.22,-0.17,0.0,0.0,0.12,-0.02,-0.04,0.05,-0.02,0.05],0.5,"yearly rate on the value of homes left empty over 3 months"),
  l!("safety",0.0,300.0,60.0,60.0,[0.21,0.05,0.0,0.13,-0.02,0.03,0.02,-0.05,0.06,-0.01],0.8,"police and emergency, $ per resident per month"),
