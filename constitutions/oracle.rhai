@@ -23,7 +23,7 @@ fn docket(d) {
         ["min_wage", 0.0, 50.0, 12.0, 26.0]]; }
     [   ["tax_income", 0.0, 0.6, 0.05, 0.32],
         ["tax_top", 0.0, 0.6, 0.05, 0.34], ["tax_wealth", 0.0, 0.08, 0.0, 0.02],
-        ["tax_property", 0.0, 0.05, 0.002, 0.02], ["tax_land", 0.0, 0.10, 0.0, 0.05],
+        ["tax_property", 0.0, 0.05, 0.002, 0.02], ["tax_land", 0.0, 0.10, 0.0, 0.07],
         ["tax_sales", 0.0, 0.25, 0.02, 0.12], ["tax_payroll", 0.0, 0.35, 0.02, 0.18],
         ["tax_profit", 0.0, 0.6, 0.08, 0.36]]
 }
@@ -34,7 +34,7 @@ fn rulebook() { #{
     stake: [0.10, 0.05, 0.12],            // size of one bet, as a share of the lever's range
     trial_months: [24.0, 18.0, 36.0],     // how long a bet runs
     burden_of_proof: [0.50, 0.45, 0.60],  // closing price a policy needs to stay law
-    reserve_months: [3.0, 2.0, 5.0],      // months of spending kept in the bank
+    reserve_months: [5.0, 3.0, 7.0],      // months of spending kept in the bank
     free_speech_money: [10000.0, 5000.0, 15000.0] // untaxed political spending a month, per sponsor
 } }
 fn dockets() { ["homes", "services", "incomes", "taxes"] }
@@ -48,7 +48,7 @@ fn setup() {
     this.goal = #{ life: 0.4, floor: 0.3, liberty: 0.2, roof: 0.1 };
     this.wish = #{}; this.pos = #{}; this.record = #{}; this.tried = #{}; this.bets = #{};
     this.book = #{}; this.effort = 1.0; this.thrift = 1.0;
-    this.wb = 0.0; this.floor = 0.0; this.burden = 0.0; this.crime = 0.0; this.unemp = 0.0; this.suspect = false;
+    this.wb = 0.0; this.floor = 0.0; this.burden = 0.0; this.crime = 0.0; this.unemp = 0.0; this.suspect = false; this.doubt = 0;
     this.tally = #{}; this.crimes = #{}; this.heard = #{}; this.licences = 0.0; this.stock = 50000.0; this.quarantine_until = -1;
     this.probation = (); this.clock = 0; this.din = 0.0; this.quiet = 1.0; this.pop = 100000.0;
     this.solvent = true; this.income = 0.0; this.outgo = 0.0;
@@ -95,6 +95,10 @@ fn ballot() {
 fn keep_books(s) {
     if this.wb == 0.0 { this.wb = s.wellbeing; this.floor = s.floor; this.burden = s.burden; this.crime = s.crime; this.unemp = s.unemployment; }
     this.suspect = abs(s.wellbeing - this.wb) > 0.025 || abs(s.floor - this.floor) > 0.035;
+    // Suspicion expires: after a year the auditors recount from scratch, so one big lie (or one real disaster)
+    // cannot blind the scoreboard for a decade.
+    this.doubt = if this.suspect { this.doubt + 1 } else { 0 };
+    if this.doubt >= 12 { this.wb = s.wellbeing; this.floor = s.floor; this.doubt = 0; }
     this.wb += clip(s.wellbeing - this.wb, -0.006, 0.006);
     this.floor += clip(s.floor - this.floor, -0.008, 0.008);
     this.burden += clip(s.burden - this.burden, -0.006, 0.006);
@@ -189,9 +193,17 @@ fn enact(s) {
         if x < lo { x = min(lo, x + pace); } else if x > hi { x = max(hi, x - pace); }
         this.pos[l] = x;
         let v = q[1] + x * span;
-        if is_tax(l) { v = clip(v * this.effort, 0.0, q[4]); }
-        else if l == "ubi" || l == "housing" || l == "welfare" { v *= this.thrift; }
-        else if ["health", "education", "infra"].contains(l) { v *= min(1.0, this.thrift + 0.35); }
+        if is_tax(l) {
+            // In hard times the extra load leans less on wages and firms, which can leave or shrink when jobs are
+            // scarce, and more on land, which cannot. No revenue rests on one base.
+            let e = this.effort;
+            if e > 1.0 && (l == "tax_payroll" || l == "tax_profit") { e = 1.0 + 0.4 * (e - 1.0); }
+            v *= e; if l == "tax_land" { v += 0.01 * max(0.0, e - 1.0); }
+            v = clip(v, 0.0, q[4]); }
+        else if l == "ubi" || l == "housing" { v *= this.thrift; }
+        else if l == "welfare" { v *= max(this.thrift, 0.5); }
+        else if ["health", "education", "infra"].contains(l) { v *= min(1.0, this.thrift + 0.3); }
+        else if l == "safety" || l == "mitigation" { v *= min(1.0, this.thrift + 0.5); }
         rule(l, v);
     } }
     referees();
@@ -199,8 +211,10 @@ fn enact(s) {
 
 // ARTICLE VI. THE BANK. A gambler who cannot cover his losses is a thief. The ballot and the bets decide
 // who pays and for what; the bank decides only the level, by arithmetic nobody can lobby. Net savings are
-// steered to the reserve over two years: taxes rise and fall together, early and gently. If taxes have
-// reached their lawful limits, or debt appears, promises shrink too: grants first, services last.
+// steered to a five-month reserve over two years: taxes rise and fall together, early and gently.
+// Promises shrink when, at the present rate, half a year would empty the bank: at once and in proportion to the
+// hole, whatever caused it. Grants and new building go first, then services; aid to the poorest is never cut below
+// half. We would rather keep a smaller promise than default on a larger one. All of it returns as the bank refills.
 fn bank(s) {
     // Quarterly averages of money in and out, so one odd month does not whip the tax rate about.
     if this.income == 0.0 { this.income = s.revenue; this.outgo = s.spending; }
@@ -209,11 +223,15 @@ fn bank(s) {
     let held = (s.treasury - s.debt) / cost;                              // months of spending in hand
     let aim = clip((param("reserve_months") - held) / 24.0, -0.08, 0.10); // the surplus we need now
     let short = aim - (this.income - this.outgo) / cost;                  // how far we are from it
-    this.effort = clip(this.effort * (1.0 + clip(0.12 * short, -0.02, 0.03)), 0.5, 2.2);
-    if (held < 1.0 && short > 0.03 && this.effort > 1.5) || s.debt > s.debt_cap * 0.08 && short > 0.0 {
-        this.thrift -= clip(0.2 * short, 0.005, 0.04);
-    } else if short < 0.02 { this.thrift += 0.01; }
-    this.thrift = clip(this.thrift, 0.15, 1.0);
+    this.effort = clip(this.effort * (1.0 + clip(0.12 * short, if held > param("reserve_months") { -0.05 } else { -0.02 }, 0.03)), 0.5, 3.0);
+    let gap = (this.outgo - this.income) / cost;
+    let runway = held - 6.0 * gap;                                        // savings left in half a year at this rate
+    if (runway < 0.5 && gap > 0.0) || (s.debt > s.debt_cap * 0.08 && short > 0.0) {
+        this.thrift -= clip(0.4 * max(gap, 0.2 * short), if s.debt > s.debt_cap * 0.3 { 0.03 } else { 0.005 }, 0.12);
+    } else if held < param("reserve_months") * 0.4 && short > 0.03 && this.effort > 1.6 {
+        this.thrift -= 0.006; // taxes are stretched and savings still thin: trim slowly, before the next blow
+    } else if runway > 1.0 && gap < 0.02 { this.thrift += if held > 2.0 { 0.03 } else { 0.015 }; }
+    this.thrift = clip(this.thrift, 0.0, 1.0);
     this.solvent = held > param("reserve_months") * 0.6 && this.effort < 1.4 && this.thrift > 0.99;
 }
 // A full bank does not tempt anybody: what lies above the reserve is paid out equally, as the people's winnings.
@@ -247,11 +265,12 @@ fn monthly(s) {
 }
 
 // ARTICLE VII. EMERGENCIES. A disaster gives no one new powers. It only stops the clocks, because a policy
-// should not be hanged for a flood. Declared "unrest" changes nothing at all: alarms are cheap to fake.
+// should not be hanged for a flood, whatever the disaster is called. Money is the bank's business (Article VI), and
+// it looks at the size of the hole, not at the name of the cause. Contagion closes the gates for one year. Declared "unrest" changes nothing at all: alarms are cheap to fake.
 fn crisis(kind, s) {
     if kind == "unrest" { return; }
     for d in dockets() { if this.bets.contains(d) && this.bets[d].ends < s.month + 18 { this.bets[d].ends += 6; } }
-    if kind == "plague" { quarantine(true); this.quarantine_until = s.month + 4; }
+    if kind == "plague" { quarantine(true); this.quarantine_until = s.month + 12; }
 }
 
 // ARTICLE VIII. ORDINARY FREEDOM AND ITS ABUSE. Anyone may speak, organise, register voters

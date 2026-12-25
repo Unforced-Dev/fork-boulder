@@ -36,9 +36,12 @@ fn setup() {
     this.evictions = #{};   // last month each landlord ended leases
     this.enlist = #{};      // what each society has paid recruiters this month
     this.names = #{};       // names each sponsor has put on the roll this month
-    this.voice = #{};       // what each speaker has paid for advertising this year
+    this.voice = #{};       // what each speaker has paid for advertising over a rolling year
     this.petitions = #{};   // month each clause, and each sponsor, last came before the people
     this.trust = 0.55;
+    this.mercy = 0.0;        // share of wage and sales tax forgiven this quarter
+    this.storm = 0.0;        // how far taxes stand from the people's rates (0) toward the storm rates (1)
+    this.chosen = #{};      // the rates the people chose, kept safe while a storm levy runs
     this.homes = 48000.0;
     this.pop = 100000.0;
     for r in rights() { rule(r[0], r[1]); }
@@ -54,13 +57,47 @@ fn dismiss() { set_body("jury", []); }
 // ARTICLE 3. TAXES.
 // Any jury may cut a tax by simple majority, a little each year. Raising one takes two thirds of the voting people.
 // No tax may be cut on credit: while the town owes money or runs short, the cut waits.
+// Each line is: tax, the most the people may set, and the storm rate (see below).
+fn taxes() { [
+    ["tax_income",   0.25, 0.26],
+    ["tax_sales",    0.15, 0.13],
+    ["tax_property", 0.01, 0.016],
+    ["tax_payroll",  0.10, 0.13],
+    ["tax_profit",   0.20, 0.22],
+] }
 fn levy(name, ceiling, short) {
     let now = lever(name);
     if !short { legislate(name, 0.0, now, "jury", 0.5, 0.02); }
     if lever(name) >= now { legislate(name, now, ceiling, "people", param("tax_majority"), 0.05); }
 }
 
-// The one exception is ground rent. Nobody made the land, so its rent is the natural fund for the common bills:
+// THE STORM LEVY. A tax cut in fat years is a loan from lean ones. The rates the people chose are written down and kept; when
+// the books cannot carry the ordinary duties of Article 4, or the reserve runs thin, every tax moves together, by the same share of the way, from the
+// chosen rate toward its storm rate. No single base has to carry the town, so losing one, to a bust or to an
+// advertiser, does not sink it. Nobody votes the storm levy in, and nobody can keep it: when the reserve is rebuilt it
+// recedes by formula, and the people's own rates return exactly as they left them.
+fn set_storm(share) {
+    this.storm = if share < 0.0 { 0.0 } else if share > 1.0 { 1.0 } else { share };
+    for t in taxes() {
+        let own = this.chosen[t[0]];
+        let rate = if t[2] > own { own + (t[2] - own) * this.storm } else { own };
+        // What a household pays on its wages and its groceries is what mercy forgives.
+        if t[0] == "tax_income" || t[0] == "tax_sales" { rate *= 1.0 - this.mercy; }
+        rule(t[0], rate);
+    }
+}
+
+// MERCY. We keep a reserve, not a hoard, and we give no official an emergency power. When the town is grieving, whatever the
+// cause and whether or not anyone has a name for it, the state's first duty is to take less. Every quarter in which grievance
+// is high and more than six weeks of spending lie in the bank, part of the tax on wages and purchases is forgiven: the
+// fuller the chest the larger the part, four fifths at most. An empty chest forgives nothing, so mercy is never borrowed.
+fn grieving(s) { s.grievance > 0.40 }
+fn weigh_mercy(s) {
+    let m = if s.month > 0 && grieving(s) && s.debt < 1.0 { (s.treasury / s.spending - 1.5) * 0.25 } else { 0.0 };
+    this.mercy = if m < 0.0 { 0.0 } else if m > 0.8 { 0.8 } else { m };
+}
+
+// One more tax needs no vote, and that is ground rent. Nobody made the land, so its rent is the natural fund for the common bills:
 // it rises when the books are short, falls when they are not, and never passes its constitutional ceiling.
 // In good years it also fills a reserve worth one year of spending, so a bust is paid for by the boom before it, not by debt.
 fn ground_rent(s) {
@@ -79,39 +116,42 @@ fn ground_rent(s) {
 // ARTICLE 4. THE FEW THINGS WE DO TOGETHER.
 // Courts, constables and flood works protect person and property. Schooling and clinics exist as a floor under people.
 // Each line is: duty, the least the state owes in hard times, the least a jury may choose in ordinary times, the most ever.
-// The middle figure is about what the town had on its first day. A jury can be talked into neglect by whoever pays for
-// the loudest advice, so it may argue about improvements, but it may not starve a duty while there is money to do it.
+// The middle figure is about what the town had on its first day, or a little more. A jury can be talked into neglect by
+// whoever pays for the loudest advice, so it may argue about improvements, but it may not starve a duty while there is money to do it.
 // The last figure keeps any majority from growing a bureaucracy.
+// Clinics have the most generous ceiling, because a healthy town is the one that comes through a calamity nobody foresaw.
 fn duties() { [
     ["courts",      55.0,  55.0, 100.0],
     ["safety",     100.0, 120.0, 160.0],
-    ["mitigation",  25.0,  35.0,  60.0],
-    ["infra",      110.0, 160.0, 200.0],
+    ["mitigation",  25.0,  45.0,  60.0],
+    ["infra",      110.0, 160.0, 240.0],
     ["education",  130.0, 240.0, 300.0],
-    ["health",     200.0, 320.0, 380.0],
+    ["health",     200.0, 340.0, 540.0],
 ] }
 fn cost() { let c = 0.0; for d in duties() { c += lever(d[0]); } c }
 
 fn yearly(s) {
     let before = cost();
     summon();
-    let short = s.month > 0 && (s.debt > 0.0 || s.treasury < s.spending * 3.0 || s.revenue < s.spending * 1.03);
-    levy("tax_income",   0.25, short);
-    levy("tax_sales",    0.15, short);
-    levy("tax_property", 0.01, short);
-    levy("tax_payroll",  0.10, short);
-    levy("tax_profit",   0.20, short);
-    // A debt is a promise already made, and so is a duty written in Article 4. When a serious debt stands, or when ground rent
-    // is already at its ceiling and the duties still sit below their ordinary level, the flat rate rises a point a year by
-    // formula, to 20% at most (24% for debt). Once the reserve is rebuilt it comes down the same way, to where juries set it.
-    // This is the only tax that needs no two-thirds vote.
-    let rate = lever("tax_income");
+    let short = s.month > 0 && (s.debt > 0.0 || s.treasury < s.spending * 3.0 || s.revenue < s.spending * 1.03 || this.storm > 0.0);
+    // The people's business is done on their own rates; the storm levy is laid on top afterwards.
+    for t in taxes() {
+        if t[0] in this.chosen { rule(t[0], this.chosen[t[0]]); }
+        levy(t[0], t[1], short);
+        this.chosen[t[0]] = lever(t[0]);
+    }
+    // The levy rises fastest while a real debt stands. It also rises when ground rent is at its ceiling and either the duties
+    // still sit below their ordinary level or less than three months of spending are left in the bank: the time to refill the
+    // chest is before the next calamity. It recedes, more slowly, once six months are saved.
     let ordinary = 0.0;
     for d in duties() { ordinary += d[2]; }
-    let starved = before < ordinary - 1.0 && lever("tax_land") >= param("ground_rent_ceiling") - 0.001;
-    let limit = if s.debt > s.debt_cap * 0.15 { 0.24 } else if s.month > 0 && starved { 0.20 } else { 0.0 };
-    if rate < limit { rule("tax_income", if rate + 0.01 > limit { limit } else { rate + 0.01 }); }
-    if s.debt < 1.0 && s.treasury > s.spending * 9.0 && rate > 0.15 { rule("tax_income", rate - 0.01); }
+    let spent = s.month > 0 && lever("tax_land") >= param("ground_rent_ceiling") - 0.001;
+    let starved = spent && before < ordinary - 1.0;
+    let thin = spent && s.treasury < s.spending * 3.0;
+    let owing = s.debt > s.spending * 0.5;
+    let step = if owing { 0.3 } else if starved { 0.2 } else if thin { 0.15 } else if s.debt < 1.0 && s.treasury > s.spending * 6.0 { -0.1 } else { 0.0 };
+    this.weigh_mercy(s);
+    this.set_storm(this.storm + step);
 
     for d in duties() { legislate(d[0], d[2], d[3], "jury", 0.5); }
     legislate("welfare",    700.0, 1400.0, "jury", 0.5);  // one plain hardship guarantee in place of many programmes
@@ -126,18 +166,19 @@ fn yearly(s) {
     }
     for r in rights() { rule(r[0], param(r[0])); }
 
-    if s.month > 0 { ground_rent(s); trim(s, before); }
+    if s.month > 0 { if this.mercy == 0.0 { ground_rent(s); } trim(s, before); }
 }
 
 // ARTICLE 5. LIVE WITHIN YOUR MEANS. A jury may wish for more than the town earns; the Compact then trims
 // every wish by the same share, never below what the state owes in hard times. The same rule is applied again every
 // quarter while the town is in debt, because a bust does not wait for January. If debt passes half of what anyone
 // will lend, even the hard-times floors give way by a quarter: a smaller promise kept beats a larger one broken.
+// Savings above two months are there to keep promises whole: they may be spent over two years, or over eight months in a time of grief.
 fn trim(s, before) {
     let plan = s.spending + (cost() - before) * s.pop * 1.05;
     let means = s.revenue * if s.debt > 0.0 { 0.97 } else { 1.0 };
     let spare = s.treasury - s.spending * 2.0;
-    if s.debt < 1.0 && spare > 0.0 { means += spare / 48.0; }  // a reserve above two months is spent over four years, no faster
+    if s.debt < 1.0 && spare > 0.0 { means += spare / if grieving(s) { 8.0 } else { 24.0 }; }
     if plan <= means { return; }
     let give = if s.debt > s.debt_cap * 0.5 { 0.75 } else { 1.0 };
     let floor = 0.0;
@@ -154,11 +195,18 @@ fn monthly(s) {
     if s.homes > 0.0 { this.homes = s.homes; }
     this.enlist = #{};
     this.names = #{};
-    if s.month % 12 == 0 { this.voice = #{}; }
+    for k in this.voice.keys() { this.voice[k] = this.voice[k] * 11.0 / 12.0; }  // a rolling year: no fresh allowance on New Year's Day
     if s.pop > 0.0 { this.pop = s.pop; }
     // Money the state does not need goes back, the same sum to every adult.
     if s.debt < 1.0 && s.treasury > s.spending * 14.0 { dividend((s.treasury - s.spending * 14.0) * 0.25 / s.pop); }
-    if s.month % 3 == 0 { open_registry(); if s.month % 12 != 0 && s.debt > 0.0 { trim(s, cost()); } }
+    if s.month % 3 == 0 { 
+        open_registry();
+        if s.month % 12 != 0 {   // the quarterly look at the books; January's is done in yearly()
+            this.weigh_mercy(s);
+            this.set_storm(this.storm);
+            if s.debt > 0.0 { trim(s, cost()); }
+        }
+    }
 }
 
 // ARTICLE 6. AN OPEN REGISTRY.
@@ -176,8 +224,8 @@ fn open_registry() {
     }
 }
 
-// There is no emergency article, on purpose. We tried a one-year quarantine power in rehearsal and it saved nothing we could
-// measure. A state with no emergency powers has none to hand to whoever raises a false alarm.
+// There is no emergency article, on purpose. We tried a quarantine power again before this text was frozen, and in
+// the frailest town it did help against epidemics, a little more than mercy does. We still decline it. A state with no emergency powers has none to hand to whoever raises a false alarm.
 
 // ARTICLE 7. FREE EXCHANGE, WITH ENOUGH AND AS GOOD LEFT FOR OTHERS.
 // Adds an amount to a person's running account and returns the new total.
@@ -192,7 +240,7 @@ fn allow(a) {
         return if first && a.share <= 0.01 { 0.0 } else { param("lease_damages") };
     }
     // Say anything, to anyone, at any time. Only the bought megaphone is priced: a modest yearly sum is free, and past it each
-    // further dollar owes the town a levy that grows with the square of what that one purse has already spent this year.
+    // further dollar owes the town a levy that grows with the square of what that one purse has already spent in the past year or so.
     // Nobody is ever silenced or judged by what they say, and nobody can own the whole conversation for a century.
     if a.kind == "advertise" {
         let spent = tally(this.voice, a.actor, a.amount);
@@ -204,10 +252,12 @@ fn allow(a) {
     // as common law asks of anyone raising a private army. Small societies pay nothing worth noticing; the bond climbs with
     // size, and past the stop no sum buys more: a society that large can grow by persuasion alone.
     if a.kind == "recruit" {
-        // Money already spent this month counts as members on the way (about $1,000 a head), so a blitz pays like a crowd.
+        // Money already spent this month counts as members on the way, so a blitz pays like a crowd. A head costs about $1,000
+        // in a trusting town and far less in a bitter one, so the bond bites sooner when people are easily led.
+        let head = if this.trust >= 0.5 { 1000.0 } else if this.trust > 0.15 { this.trust * 2000.0 } else { 300.0 };
         let spent = tally(this.enlist, a.actor, a.amount);
         this.enlist[a.actor] = spent;
-        let share = (a.members + spent / 1000.0) / this.pop;
+        let share = (a.members + spent / head) / this.pop;
         if share > param("recruit_stop") { return false; }
         return if share < 0.01 { 0.0 } else { a.amount * (share / 0.05) * (share / 0.05) };
     }

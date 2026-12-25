@@ -1,0 +1,30 @@
+# Last amendments: canyon
+
+> Your home, your work, your word and your comings and goings belong to you, and nobody makes a career of ruling you. We share only a few things, courts, safety, roads, schools and clinics, and we save in good years so those promises survive the bad ones. When calamity comes, nobody is handed special powers; the state takes less from people until they are back on their feet.
+
+- HOLE: the tax ratchet. Every round-2 villain found that a jury cuts a tax by simple majority, two thirds are needed to restore it, and only the income tax had a formula behind it. AMENDMENT (Art. 3, the storm levy): the people's chosen rates are written down and kept. When a real debt stands, or ground rent is at its ceiling and duties are short or the reserve is under 3 months, all five other taxes move together toward modest storm rates (income 26%, sales 13%, buildings 1.6%, payroll 13%, profit 22%). They recede by formula once 6 months are saved, and the people's own rates return untouched. This replaces the old income-tax-only rescue. COST: more taxation without a vote than a purist would like, and slightly fewer jobs while it runs.
+- HOLE: the town bled to death with money in the bank. In our traces the usual killer under heavy disaster was grievance after stacked epidemics, fires and busts (ending in Reunion), not insolvency, sometimes with 3-5 months of spending unspent. AMENDMENT (Art. 3, mercy): each quarter that grievance is above 0.40, up to four fifths of the wage and sales taxes are forgiven, in proportion to savings above six weeks of spending. Ground rent is not raised at the yearly review while mercy runs. It is triggered by grief, not by the name of a disaster. COST: the reserve drains faster in bad times, and an empty reserve forgives nothing.
+- HOLE: the reserve was spent too slowly (over 4 years) and duties were cut during a slump. AMENDMENT (Art. 5): savings above two months may be spent over 2 years, or over 8 months in a time of grief. COST: less cushion if a second long shock follows at once.
+- HOLE: the reserve could sit near one month for years without triggering anything, because total duties looked ordinary. AMENDMENT: a reserve under 3 months now starts the storm levy, so the refill comes before the next calamity.
+- HOLE: weak health and resilience going into a shock. AMENDMENT (Art. 4): the ordinary range for clinics is now $340-540 (was 320-380), for flood and fire works 45-60 (was 35-60), and for infrastructure 160-240 (was 160-200). Hard-times floors are unchanged, so promises shrink as far as before. COST: a somewhat bigger state in good years.
+- HOLE: the advertising allowance reset every January, just as the jury sat. AMENDMENT (Art. 7): the ledger is now a rolling year that decays by a twelfth each month. COST: none seen.
+- HOLE: the recruiting bond assumed $1,000 a member even when low trust makes followers cheap. AMENDMENT (Art. 7): the assumed price falls with trust, to $300 at the least. COST: honest societies pay the bond a little sooner in bitter times.
+- Juries may not cut taxes while the storm levy is running.
+
+**Refused:** An emergency or quarantine power. We tested quarantine on epidemics: it helped, by about 1 point in the frailest world and about 0.5 on average over mercy alone. We declined it because this constitution gives nobody an emergency power, and because it would key on a disaster name; the text says so openly. We also refused to weaken the Article 1 rights to buy popularity, although petitions can still bend them for 15 years at a time, a hole we leave open. We tried and dropped borrowing during grief (no clear gain, more debt) and higher ceilings for police and schools (no clear gain, more collapses in the frailest worlds). The sealed option visible in the engine's command line was not used.
+
+**Scores (as reported by the team):** All at frac 0.02 unless noted, before -> after.
+FINAL TEXT, on worlds and seeds not tuned on:
+- Calm, harsh 2.5, worlds 40-55, seed 22: 76.7 -> 78.6; no collapses either way; worst run 60.7 -> 61.7.
+- Calm, harsh 2.5, worlds 60-65, seed 24, frac 0.04: 68.3 -> 81.2; survival 83% -> 100%. Only 6 runs, and one collapse accounts for much of the gap.
+- Each villain, all together and calm; wealth 3, harsh 2, worlds 31-34, seed 21: 80.7 -> 85.6; collapses 2 of 40 -> 0 of 40; worst 73.3 -> 78.4.
+- Our own stress rig (every tax halved for a year at years 30 and 80 and for two years at year 60, when the reserve is also paid out), harsh 2.5, worlds 40-51, seed 23: 72.9 -> 80.1; collapses 2 of 12 -> 0; worst 45.3 -> 71.8.
+- World 0, normal disasters, seeds 1-3: 79.2 -> 81.2.
+SAME RULES BEFORE COMMENT EDITS:
+- Calm, harsh 2.5, worlds 0-7, seeds 1-2 (tuned on): 78.6 -> 81.4.
+- Calm, harsh 4, worlds 8-23, seeds 11-12: 73.5 -> 78.8; collapses 6 of 32 -> 0. This set was used to choose between the last variants, so it is not fully clean.
+- Harsh 3, worlds 8-23, seeds 13-14: 79.1 with 1 collapse of 32 (old text not run).
+- Harsh 5, worlds 2-3, seeds 7-10: 64.5, with 2 of 4 world-3 runs collapsing (old text not run). World 3 remains fragile.
+NOT TESTED DIRECTLY: a 10% overnight population jump and permanent job loss. Duties are set per resident, but that is an argument, not a measurement.
+
+**What will kill it, in its founders' words:** If anything kills it, it will be grief rather than debt: several epidemics or an unknown illness-like disaster stacked with busts, inside two or three years, in a world where people react strongly to loss. Health recovers over years, mercy runs out when the reserve does, and trust starts only around 0.5, so the likely end is a vote to rejoin the United States. The most dangerous time is before about year 40, or just after an earlier shock has emptied the reserve. Insolvency looks much less likely: no final-text run in our tests ended that way, though a permanent loss of most jobs is the case we could not check. Rich villains should cost a point or two, mainly by bending the rights the public never liked.

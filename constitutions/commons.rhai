@@ -11,7 +11,7 @@
 // A change lasts ten years. Then the founding figure returns, and those who want the change must win it again.
 fn founding_text(clause) {
     switch clause {
-        "land_levy" => amendable(clause, 0.08, 0.065, 0.095, "tax_land"),    // share of land value returned to all each year
+        "land_levy" => amendable(clause, 0.08, 0.07, 0.095, "tax_land"),    // share of land value returned to all each year
         "holding_limit" => amendable(clause, 0.03, 0.01, 0.08, "own_cap"),   // most any one landlord may hold (x10% of homes)
         "reserve_months" => amendable(clause, 4.0, 3.0, 6.0),                // months of spending kept against hard times
         "buyout_share" => amendable(clause, 0.03, 0.01, 0.06),               // share of the treasury used monthly to buy out landlords
@@ -30,6 +30,7 @@ fn setup() {
     this.sold = 0.0;        // homes bought by non-residents this year
     this.homes = 45000.0;
     this.purse = #{};       // what each organisation has spent on persuasion this month
+    this.year_purse = #{};  // and this year
     this.sponsored = 0;     // outside nominations made this year
     this.slates = #{};      // and by whom
     this.strikes = #{};     // how often each wrongdoer has been caught
@@ -56,6 +57,7 @@ fn yearly(s) {
     if s.year > 0 { convene(param("assembly_seats").to_int()); }
     this.sponsored = 0;
     this.slates = #{};
+    this.year_purse = #{};
     this.sold = 0.0;
 }
 
@@ -72,15 +74,17 @@ fn spring_session() {
     legislate("inclusion", 0.15, 0.40, t, 0.5);
 
     // ARTICLE IV. WORK is governed by those who do it, within limits that keep workshops open.
+    // Neither tax on work and trade may fall away altogether: each is one leg of the table the dividend stands on.
     let w = "workers_council";
     legislate("min_wage", 14.0, 22.0, w, 0.5);
-    legislate("tax_profit", 0.10, 0.28, w, 0.5);
-    legislate("tax_payroll", 0.04, 0.18, w, 0.5);
+    legislate("tax_profit", 0.15, 0.28, w, 0.5);
+    legislate("tax_payroll", 0.07, 0.18, w, 0.5);
 
     // ARTICLE V. THE CREEK, THE GROUND AND THE GATE. Neighbours decide how densely to build, how to
     // guard against fire and flood, and how widely to open the door. The door may never be shut.
+    // Protection has a higher floor than it once did, since the next misfortune may be one nobody here has met.
     let c = "creek_moot";
-    legislate("mitigation", 25.0, 80.0, c, 0.5);
+    legislate("mitigation", 38.0, 100.0, c, 0.5);
     legislate("infra", 140.0, 260.0, c, 0.5);
     legislate("upzone", 0.20, 0.60, c, 0.5);
     legislate("immigration", 0.60, 1.0, c, 0.5);
@@ -109,10 +113,23 @@ fn monthly(s) {
     for c in clauses() {        // a change that has had its ten years lapses (Article IX)
         if c in this.expires && s.month >= this.expires[c] { founding_text(c); this.expires.remove(c); }
     }
+    // ARTICLE VIII (1). MONITORING. Auditors check office-holders each month, before any council makes law, so that
+    // a bribe paid in March is looked for before the vote in April. Anyone they doubt goes home, without disgrace,
+    // and in the councils of lot a neighbour is drawn to finish the year, so that suspicion can never empty them.
+    // An elected seat stays vacant until January: no lot may fill it.
+    for b in ["tenants_union", "workers_council", "creek_moot", "commons_assembly", "auditors"] {
+        let gone = 0;
+        for p in body(b) { if compromised(p) { remove(p); gone += 1; } }
+        if gone > 0 && b != "tenants_union" && b != "workers_council" {
+            set_body(b, body(b) + sortition(gone, #{ min_months: 3 }));
+        }
+    }
+
     if s.month % 12 == 3 {      // councils sit in January, listen, and make law in April
         spring_session();
         for l in shared_burdens() { this.voted[l] = lever(l); }
         this.voted["tax_income"] = lever("tax_income");
+        this.voted["tax_sales"] = lever("tax_sales");
     }
     this.purse = #{};
     this.pop = s.pop;
@@ -126,40 +143,43 @@ fn monthly(s) {
     let spare = (s.revenue - s.spending) * 0.2;
     let reserve_gap = (s.treasury - s.debt - param("reserve_months") * s.spending) / 12.0;
     let step = (spare + reserve_gap * 0.2) / adults;
-    if step > 50.0 { step = 50.0; }
-    if step < -100.0 { step = -100.0; }
+    // With less than two months' money in hand and the books in deficit, the dividend falls fast enough to close
+    // about half of the gap each month, so that a year of halved revenue is met in weeks and not in quarters.
+    let short = if s.treasury - s.debt < s.spending * 2.0 && s.spending > s.revenue { (s.spending - s.revenue) / adults } else { 0.0 };
+    step -= short * 0.3;
+    let most = if short > 200.0 { short * 0.5 } else { 100.0 };
+    if step > 100.0 { step = 100.0; }
+    if step < -most { step = -most; }
     let share = lever("ubi") + step;
     if share < 0.0 { share = 0.0; }
-    if share > 1500.0 { share = 1500.0; }
+    if share > 2000.0 { share = 2000.0; }
     rule("ubi", share);
 
     // LEAN YEARS are shared too, and early, while there is still something to share. The dividend goes first. If it
-    // is spent and less than six weeks' money is left, every service gives up two parts in a hundred a month, to
-    // no less than three quarters of what its council granted, and incomes bear a little more. As money returns
-    // the same steps are climbed back, so no council's decision is lost, only postponed. Only if the debt passes
-    // two fifths of what lenders will bear may the trimming go on to six tenths: a thin service outlives a bankrupt one.
+    // is spent and less than six weeks' money is left, services give up two parts in a hundred a month (four, once
+    // the town owes more than it holds), to no less than three quarters of what the councils granted. Schools and safety
+    // give up half as much as the rest, because a town that lets them go loses its employers and its nerve. The burden
+    // on income and on spending rises a little, so that repair does not rest on one tax. As money returns the same
+    // steps are climbed back, so no council's decision is lost, only postponed. Only if the debt passes two fifths of
+    // what lenders will bear may the trimming go on to six tenths, and past four fifths to less than half: a thin
+    // service outlives a bankrupt one.
     let cushion = (s.treasury - s.debt) / (s.spending + 1.0);
     let before = this.belt;
-    if cushion < 1.5 && lever("ubi") < 50.0 && s.revenue < s.spending * 1.03 { this.belt -= 0.02; }
+    if cushion < 1.5 && lever("ubi") < 50.0 && s.revenue < s.spending * 1.03 { this.belt -= if cushion < 0.0 { 0.04 } else { 0.02 }; }
     else if cushion > 0.5 && s.revenue > s.spending { this.belt += 0.02; }
-    let least = if s.debt > s.debt_cap * 0.4 { 0.6 } else { 0.75 };
+    let least = if s.debt > s.debt_cap * 0.8 { 0.45 } else if s.debt > s.debt_cap * 0.4 { 0.6 } else { 0.75 };
     if this.belt < least { this.belt = if before < least { before } else { least }; }
     if this.belt > 1.0 { this.belt = 1.0; }
     if (this.belt < 1.0 || before < 1.0) && "tax_income" in this.voted {
-        for l in shared_burdens() { rule(l, this.voted[l] * this.belt); }
-        rule("tax_income", this.voted["tax_income"] + (1.0 - this.belt) * 0.4);
+        for l in shared_burdens() {
+            let paid = if l == "education" || l == "safety" { (1.0 + this.belt) / 2.0 } else { this.belt };
+            rule(l, this.voted[l] * paid);
+        }
+        rule("tax_income", this.voted["tax_income"] + (1.0 - this.belt) * 0.25);
+        rule("tax_sales", this.voted["tax_sales"] + (1.0 - this.belt) * 0.15);
     }
 
-    // ARTICLE VIII (1). MONITORING. Auditors check office-holders each month. Anyone they doubt goes home,
-    // without disgrace, and in the councils of lot a neighbour is drawn to finish the year, so that suspicion can
-    // never empty them. An elected seat stays vacant until January: no lot may fill it. Shell owners are unmasked.
-    for b in ["tenants_union", "workers_council", "creek_moot", "commons_assembly", "auditors"] {
-        let gone = 0;
-        for p in body(b) { if compromised(p) { remove(p); gone += 1; } }
-        if gone > 0 && b != "tenants_union" && b != "workers_council" {
-            set_body(b, body(b) + sortition(gone, #{ min_months: 3 }));
-        }
-    }
+    // ARTICLE VIII (1), continued. Shell owners are unmasked, whenever the town can afford the auditors.
     if s.treasury > s.spending * 0.5 { audit(1000000.0); }
 
     // ARTICLE III (2). THE TENANTS' RIGHT TO BUY OUT. When the reserve is sound, part of it buys homes, at
@@ -175,8 +195,9 @@ fn monthly(s) {
     if this.plague_until >= 0 && s.month >= this.plague_until { quarantine(false); this.plague_until = -1; }
 }
 
-// ARTICLE X. EMERGENCY gives no one new power. It opens no office and suspends no council. The only
-// special measure is a quarantine that ends by itself.
+// ARTICLE X. EMERGENCY gives no one new power, whatever the emergency is called. It opens no office and suspends no
+// council. A misfortune with a new name is met by what does not depend on its name: the reserve, the falling dividend
+// and the lean-year steps of Article VII. The only special measure is a quarantine that ends by itself.
 fn crisis(kind, s) {
     if kind == "plague" { quarantine(true); this.plague_until = s.month + 12; }
 }
@@ -209,12 +230,15 @@ fn allow(a) {
         this.sponsored += 1;
         return true;
     }
-    // Persuasion is free up to what a thousand members could raise by passing the hat.
+    // Persuasion is free up to what a thousand members could raise by passing the hat. A campaign may be loud for a
+    // season, but no one purse may be loud all year, every year: six full months' worth is the year's allowance.
     if k == "advertise" || k == "recruit" {
         let used = if a.actor in this.purse { this.purse[a.actor] } else { 0.0 };
-        if !(used + a.amount <= 40000.0) { return false; }
+        let whole = if a.actor in this.year_purse { this.year_purse[a.actor] } else { 0.0 };
+        if !(used + a.amount <= 40000.0) || whole + a.amount > 240000.0 { return false; }
         if k == "recruit" && a.members > this.pop * 0.05 { return false; }   // past this size, grow by example, not by hired recruiters
         this.purse[a.actor] = used + a.amount;
+        this.year_purse[a.actor] = whole + a.amount;
         return true;
     }
     if k == "register_voters" {

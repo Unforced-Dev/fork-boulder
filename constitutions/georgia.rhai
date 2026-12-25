@@ -5,6 +5,8 @@
 // town makes, the worth of a place in it, belongs to all alike.
 // Second convention: a promise the fund cannot keep is no gift. The land still pays first and the
 // people are still paid first, but the books must now balance in bad years as well as good ones.
+// Last convention: land can lose its worth and a town can lose heart with money still in the bank. So a
+// second pillar stands behind the levy, and the reserve is spent on people while spending can still help.
 
 fn setup() {
     // ARTICLE I. What may be amended, and how far. The levy may be argued over but never abolished;
@@ -37,6 +39,11 @@ fn setup() {
     this.strain = 0.0;      // how hard the times are: 0 easy, 3 ruinous (Article VIII)
     this.income = 0.0;      // smoothed monthly revenue
     this.strained = false;
+    this.hurt = 0.0;        // how badly the town is hurting: 0 not, 1 gravely (Article XIII)
+    this.relief = 0.0;      // what relief adds to each adult's dividend
+    this.usual = 0.74;      // how life usually is here, over ten years
+    this.alarm = -1;        // the month until which the purse stands open after a calamity
+    this.quarantine_ends = -1; // when the city line reopens after an epidemic
     this.convene();
 }
 
@@ -77,7 +84,7 @@ fn convene() {
     legislate("tax_vacant",  0.20, 0.25,   j, 0.5);
 
     // ARTICLE V. Common services, each within an honest floor and ceiling the jury cannot leave.
-    legislate("health",     380.0, 480.0, j, 0.5);
+    legislate("health",     420.0, 580.0, j, 0.5);
     legislate("education",  240.0, 300.0, j, 0.5);
     legislate("infra",      150.0, 200.0, j, 0.5);
     legislate("safety",     110.0, 140.0, j, 0.5);
@@ -89,7 +96,7 @@ fn convene() {
     legislate("inclusion",    0.0,  0.10, j, 0.5);
     discharge();
     this.voted = #{};
-    for l in ["health", "education", "infra", "housing", "tax_income", "tax_top", "tax_payroll", "tax_profit"] { this.voted[l] = lever(l); }
+    for l in ["health", "education", "infra", "housing", "tax_income", "tax_top", "tax_payroll", "tax_profit", "tax_sales"] { this.voted[l] = lever(l); }
 
     // ARTICLE VI. Questions that touch every doorstep go to every citizen, once a year.
     legislate("upzone", param("right_to_build"), 1.0, "people", 0.5);
@@ -129,16 +136,17 @@ fn monthly(s) {
     this.sound = s.debt <= 0.0 && s.treasury > goal * 0.4;
 
     // ARTICLE VIII. The order of sacrifice. Hard times are met in a fixed order, a little each month,
-    // and undone in reverse. First the extra dividend shrinks. Then (strain 0 to 0.5) offices tighten to
-    // their floors. Then (0.5 to 1) work answers the Common Call, a little more tax for as long as the
-    // strain lasts. Then (1 to 2) the birthright itself gives way, never below two fifths. Last
-    // (2 to 3) offices go below their floors.
+    // and undone in reverse. First the extra dividend shrinks. Then (strain 0 to 0.5) work answers the Common
+    // Call, a little more tax for as long as the strain lasts. Then (0.5 to 1) offices tighten to their
+    // floors. Then (1 to 2) the birthright gives way, never below two fifths, while the Second Pillar
+    // takes the weight the land can no longer bear. Last (2 to 3) offices go below their floors.
     if this.strain > 0.0 || (slack < 0.0 && this.dividend <= this.birthright) {
         let turn = -slack / 1000.0;
         if turn > 0.20 { turn = 0.20; }
         if turn < -0.05 { turn = -0.05; }
-        // The reserve exists to be used: until it is half gone, strain stops at the first stage.
-        let most = if this.sound { 1.0 } else { 3.0 };
+        // The reserve exists to be used: until most of it is gone, strain stops at 1; and while the town
+        // is hurting and the fund is sound, no further sacrifice is asked of anyone.
+        let most = if !this.sound { 3.0 } else if this.hurt > 0.4 { this.strain } else { 1.0 };
         if this.strain + turn > most && turn > 0.0 { turn = if this.strain < most { most - this.strain } else { 0.0 }; }
         this.strain += turn;
         if this.strain < 0.0 { this.strain = 0.0; }
@@ -151,7 +159,9 @@ fn monthly(s) {
         this.dividend += step;
         if this.dividend < this.birthright { this.dividend = this.birthright; }
     }
-    rule("ubi", this.dividend);
+    // ARTICLE XIII, applied: relief goes out on top of the dividend.
+    this.feel(s, promised);
+    rule("ubi", this.dividend + this.relief);
     this.tighten();
 
     // ARTICLE IX. The open land register. Auditors look behind false names every month.
@@ -164,21 +174,32 @@ fn stage(x, from) { if x <= from { 0.0 } else if x >= from + 1.0 { 1.0 } else { 
 
 // Apply Article VIII to the jury's budget. In easy times the jury's own figures simply stand.
 fn tighten() {
-    if this.strain <= 0.0 && !this.strained { return; }
-    this.strained = this.strain > 0.0;
-    let first = stage(this.strain * 2.0, 0.0);
-    let second = stage(this.strain * 2.0, 1.0);
+    if this.strain <= 0.0 && this.hurt <= 0.0 && !this.strained { return; }
+    this.strained = this.strain > 0.0 || this.hurt > 0.0;
+    let first = stage(this.strain * 2.0, 1.0);
+    let second = stage(this.strain * 2.0, 0.0);
     let last = stage(this.strain, 2.0);
-    let floors = #{ health: 380.0, education: 240.0, infra: 150.0, housing: 20.0 };
+    let floors = #{ health: 420.0, education: 240.0, infra: 150.0, housing: 20.0 };
     for l in floors.keys() {
         let v = this.voted[l];
         rule(l, (v + (floors[l] - v) * first) * (1.0 - 0.3 * last));
     }
+    // Relief for the clinics (Article XIII).
+    if this.hurt > 0.0 { rule("health", lever("health") + 170.0 * this.hurt); }
     // The Common Call: hard ceilings on what work can ever be asked, and only while the strain lasts.
     let ceiling = #{ tax_income: 0.16, tax_top: 0.18, tax_payroll: 0.11, tax_profit: 0.26 };
     for l in ceiling.keys() {
         let v = this.voted[l];
         if ceiling[l] > v { rule(l, v + (ceiling[l] - v) * second); }
+    }
+    // The Second Pillar. If the worth of land itself fails, the levy fails with it. Then incomes and
+    // spending carry the city, under hard ceilings, and lay the burden down as the books recover.
+    // Wages at the firm and the building of homes are still spared, so that work can come back.
+    let pillar = stage(this.strain, 1.0);
+    rule("tax_sales", this.voted["tax_sales"]);
+    if pillar > 0.0 {
+        let deep = #{ tax_income: 0.30, tax_top: 0.30, tax_sales: 0.12 };
+        for l in deep.keys() { let v = lever(l); if deep[l] > v { rule(l, v + (deep[l] - v) * pillar); } }
     }
 }
 
@@ -257,7 +278,31 @@ fn ratify(p) {
     ok
 }
 
-// ARTICLE XIII. Emergencies suspend no rights. They only open the purse.
+// ARTICLE XIII. Relief. A calamity opens the purse, whatever its name. The town's own distress is the
+// signal: grievance above the ordinary, or life clearly worse than its ten-year usual. While it lasts,
+// the reserve pays every adult a relief on top of the dividend and staffs the clinics; it stops when
+// the distress passes, or when only a last month's money is left. It is never paid on credit.
+fn feel(s, promised) {
+    this.usual += (s.wellbeing - this.usual) / 120.0;
+    let pain = (s.grievance - 0.34) / 0.20;
+    let fall = (this.usual - s.wellbeing) / 0.10 - 0.2;
+    if this.month > 24 && fall > pain { pain = fall; }
+    if this.month < this.alarm && pain < 0.3 { pain = 0.3; }   // after any calamity, help comes first
+    let spare = s.treasury - promised;
+    if pain < 0.0 || spare <= 0.0 || s.debt > 0.0 { pain = 0.0; }
+    if pain > 1.0 { pain = 1.0; }
+    this.hurt += 0.3 * (pain - this.hurt);
+    if this.hurt < 0.02 { this.hurt = 0.0; }
+    // Mild distress draws a few hundredths of the spare reserve a month; grave distress an eighth.
+    this.relief = if spare > 0.0 { this.hurt * (0.04 + 0.08 * this.hurt) * spare / (s.pop * 0.85) } else { 0.0 };
+    if this.relief > 800.0 { this.relief = 800.0; }
+    if this.month == this.quarantine_ends { quarantine(false); }
+}
+
 fn crisis(kind, s) {
-    if kind == "fire" || kind == "flood" { say("The common fund pays to rebuild; the levy falls with the value of the land that was hurt."); }
+    this.alarm = s.month + 7;
+    // Contagion is the one harm neighbours pass to each other. The city line closes to infection for
+    // fourteen months after the latest outbreak, then opens by itself; no officer may extend it.
+    if kind == "plague" { quarantine(true); this.quarantine_ends = s.month + 14; }
+    say("The common fund stands open to everyone who is hurt.");
 }

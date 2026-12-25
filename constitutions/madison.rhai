@@ -7,19 +7,23 @@
 // RECONVENED. The first attacks taught us four things: a faction could petition to loosen the very clause that
 // restrained it; one passing mood was enough to change the charter for good; a habitual offender was always
 // back in two years; and in a debt crisis the January floors undid the thrift of the months before.
+// THE LAST MEETING. We do not know what will come, only that we shall not be there. So this text now distrusts
+// good years as much as bad men: it saves more than a year's spending, lets promises shrink with the money and
+// return only as fast as the money does, taxes many things a little, and goes easy on work when work is scarce.
 
 // ARTICLE I. LIMITS. Each power is granted between a floor and a ceiling that no chamber can cross.
 // Land bears a small tax that no lobby can repeal, because everyone can see it and no one can move it.
+// No broad tax may be talked down to nothing: a city that lives on one tax dies with it.
 // [power, floor, ceiling, most it may move in one year as a share of its range]
 fn powers() { [
-    ["tax_income", 0.0, 0.30, 0.12], ["tax_top", 0.0, 0.35, 0.12], ["tax_wealth", 0.0, 0.03, 0.12],
-    ["tax_property", 0.0, 0.02, 0.12], ["tax_land", 0.02, 0.05, 0.12], ["tax_sales", 0.0, 0.12, 0.12],
-    ["tax_payroll", 0.0, 0.15, 0.12], ["tax_profit", 0.0, 0.35, 0.12], ["tax_vacant", 0.02, 0.15, 0.12],
+    ["tax_income", 0.08, 0.30, 0.12], ["tax_top", 0.0, 0.35, 0.12], ["tax_wealth", 0.0, 0.03, 0.12],
+    ["tax_property", 0.0, 0.02, 0.12], ["tax_land", 0.02, 0.05, 0.12], ["tax_sales", 0.03, 0.12, 0.12],
+    ["tax_payroll", 0.03, 0.15, 0.12], ["tax_profit", 0.08, 0.35, 0.12], ["tax_vacant", 0.02, 0.15, 0.12],
     ["safety", 75.0, 120.0, 0.12], ["mitigation", 22.0, 90.0, 0.12], ["education", 200.0, 500.0, 0.12],
     ["health", 450.0, 650.0, 0.12], ["housing", 0.0, 200.0, 0.12], ["infra", 120.0, 300.0, 0.12],
     ["courts", 70.0, 150.0, 0.5], ["welfare", 600.0, 1800.0, 0.12], ["ubi", 0.0, 1200.0, 0.12],
     ["rent_cap", 0.03, 0.5, 0.25], ["upzone", 0.2, 0.8, 0.12], ["inclusion", 0.0, 0.5, 0.12],
-    ["min_wage", 10.0, 25.0, 0.12], ["immigration", 0.5, 1.0, 0.12], ["own_cap", 0.03, 0.25, 0.75]
+    ["min_wage", 10.0, 20.0, 0.12], ["immigration", 0.5, 1.0, 0.12], ["own_cap", 0.03, 0.25, 0.75]
 ] }
 
 // The clauses that may be amended: [clause, founding text, floor, ceiling, power it resembles].
@@ -33,6 +37,7 @@ fn clauses() { [
     ["donation_cap", 2000.0, 100.0, 2000.0, ""],        // the most a patron may give one candidate
     ["campaign_cap", 25000.0, 10000.0, 25000.0, ""]     // the most a patron may spend on persuasion in a month
 ] }
+fn ceiling(l) { for p in powers() { if p[0] == l { return p[2]; } } 0.0 }
 fn write_clause(name, value) {
     for c in clauses() { if c[0] == name {
         if c[4] == "" { amendable(name, value, c[2], c[3]); } else { amendable(name, value, c[2], c[3], c[4]); }
@@ -80,18 +85,24 @@ fn yearly(s) {
     // and the people set it themselves by ballot, whatever the chambers think.
     // In lean years nobody may cut a tax or add to spending, by any route. While the city is in debt that binds
     // the floors of Article I too: a promise the city cannot pay for must not undo the trimming of Article VI.
+    // After the debt is paid, promises climb back toward their floors only by what the surplus and savings can carry.
+    // Only on the founding day are they set outright.
     let tight = lean(s);
+    let room = if s.month == 0 { 1.0 } else { max(0.0, min(0.5, (s.revenue - s.spending + (s.treasury - s.spending * 2.0) / 24.0) / s.spending)) };
     let n = 0;
     for p in powers() {
         let l = p[0]; let lo = p[1]; let hi = p[2]; let pace = p[3]; n += 1;
         if l == "courts" { lo = param("court_floor"); }
+        // WORK. When more than one worker in nine is idle, for whatever reason and however long, the burdens
+        // that fall on hiring are held low. Article VI finds the money elsewhere.
+        if s.month > 0 && s.unemployment > 0.11 && l in idle_limits() { hi = idle_limits()[l]; }
         if l == "own_cap" { hi = param("landlord_ceiling"); }
         if l == "upzone" { lo = param("upzone_floor"); }
         // Bread may be promised only out of money already coming in.
         if l == "ubi" { hi = min(hi, bread(s)); }
         let now = lever(l);
-        if tight && l.starts_with("tax_") { lo = max(lo, now); }
-        if s.debt > 1.0 && l in outlays() { lo = min(lo, now); }
+        if tight && l.starts_with("tax_") { lo = max(lo, min(hi, now)); }
+        if s.month > 0 && l in outlays() { lo = min(lo, if s.debt > 1.0 { now } else { now * (1.0 + room) }); }
         if tight && l in outlays() { hi = max(lo, min(hi, now)); }
         if now < lo || now > hi { legislate(l, lo, hi, "lots", 0.5, pace); }
         else if (s.year + n) % 8 == 0 { legislate(l, lo, hi, "people", 0.5, pace); }
@@ -102,14 +113,17 @@ fn yearly(s) {
         }
     }
 }
+fn idle_limits() { #{ tax_payroll: 0.08, tax_profit: 0.20, min_wage: 14.0 } }
 fn outlays() { ["safety", "mitigation", "education", "health", "housing", "infra", "welfare", "ubi"] }
 fn min(a, b) { if a < b { a } else { b } }
 fn max(a, b) { if a > b { a } else { b } }
-// The city is lean while it owes anything or holds less than two months' spending.
-fn lean(s) { s.month > 0 && (s.debt > 1.0 || s.treasury < s.spending * 2.0) }
+// The city is lean while it owes anything or holds less than three months' spending.
+fn lean(s) { s.month > 0 && (s.debt > 1.0 || s.treasury < s.spending * 3.0) }
+// The universal cheque is paid out of what is left once fifteen months' spending is saved; it is the first thing to
+// shrink when a bad year comes, and drawing on the savings above that line softens the fall.
 fn bread(s) {
     if s.year < 3 || lean(s) { return 0.0; }
-    max(0.0, lever("ubi") + ((s.revenue - s.spending * 1.03) + (s.treasury - s.spending * 3.0) / 30.0) / s.pop)
+    max(0.0, lever("ubi") + ((s.revenue - s.spending * 1.03) + (s.treasury - s.spending * 15.0) / 30.0) / s.pop)
 }
 
 fn monthly(s) {
@@ -135,29 +149,36 @@ fn monthly(s) {
         }
     }
 
-    // ARTICLE VI. THE PURSE. No generation may bill the next. While the city is lean a levy climbs by
-    // arithmetic, half on income and half on land, which cannot flee or hide. The universal
-    // cheque shrinks at the same time; if real debt still mounts, every service is trimmed alike.
-    // No official can start it, stop it, or choose who pays.
-    if lean(s) && s.revenue < s.spending * 1.03 {
-        rule("tax_income", min(0.30, lever("tax_income") + 0.001));
-        rule("tax_land", min(0.05, lever("tax_land") + 0.0005));
+    // ARTICLE VI. THE PURSE. No generation may bill the next. While the city is lean and not yet refilling its
+    // savings, a levy climbs by arithmetic on five bases at once (income, high income, land, buildings, trade), so that no single
+    // collapse can empty the treasury. The wider the gap, the faster it climbs, up to the ceilings of Article I.
+    // The universal cheque shrinks at the same time. If the city owes money or has less than a month in hand,
+    // services are trimmed alike. The minimum income of the poorest is never trimmed: it costs little and is all
+    // they have. No official can start any of this, stop it, or choose who pays.
+    if lean(s) && s.revenue < s.spending * 1.08 {
+        let haste = 1.0 + 8.0 * min(0.5, max(0.0, 1.0 - s.revenue / s.spending));
+        for b in [["tax_income", 0.0007], ["tax_land", 0.0004], ["tax_sales", 0.0004], ["tax_property", 0.0001], ["tax_top", 0.001]] {
+            let top = ceiling(b[0]);
+            if lever(b[0]) < top { rule(b[0], min(top, lever(b[0]) + b[1] * haste)); }
+        }
         if lever("ubi") > 0.0 { rule("ubi", if lever("ubi") < 5.0 { 0.0 } else { lever("ubi") * 0.92 }); }
-        if s.debt > s.debt_cap * 0.05 {
-            for l in ["education", "health", "infra", "welfare", "housing"] { rule(l, lever(l) * 0.99); }
+        if s.debt > 1.0 || s.treasury < s.spending {
+            for l in ["education", "health", "infra", "housing"] { rule(l, lever(l) * 0.99); }
         }
     }
-    // A full treasury is bait. Above a prudent reserve it goes back to everyone equally.
-    if s.debt < 1.0 && s.treasury > s.spending * 5.0 { dividend((s.treasury - s.spending * 5.0) / s.pop); }
+    // A full treasury is bait. Above fifteen months' spending it goes back to everyone equally.
+    if s.debt < 1.0 && s.treasury > s.spending * 15.0 { dividend((s.treasury - s.spending * 15.0) / s.pop); }
 
     if s.month > this.plague_until { quarantine(false); }
 }
 
-// ARTICLE VII. EMERGENCIES grant no new powers over persons. A quarantine ends by itself in six months.
+// ARTICLE VII. EMERGENCIES, whatever their name, grant no new powers over persons and suspend no article: the
+// savings and the arithmetic of Article VI are the whole emergency plan. A quarantine ends by itself in six months.
 fn crisis(kind, s) { if kind == "plague" { quarantine(true); this.plague_until = s.month + 6; } }
 
 // ARTICLE VIII. FACTION. Anyone may speak, organise, buy and give; no one may do it by the truckload.
-// Advertising and recruiting are one trade, persuasion, and draw on one monthly allowance per patron.
+// Advertising and recruiting are one trade, persuasion, and draw on one monthly allowance per patron. And since
+// one patron may wear many names, all of them together may spend only three allowances a month arguing over one law.
 fn meter(m, key, amount, cap) {
     let old = if key in m { m[key] } else { 0.0 };
     old + amount <= cap
@@ -173,7 +194,14 @@ fn allow(a) {
             if a.amount > param("donation_cap") || mine >= 3 || this.sponsored >= 15 { return false; }
             this.patrons[a.actor] = mine + 1; this.sponsored += 1; return true;
         }
-        "advertise" | "recruit" => { q = "persuade|" + a.actor; amt = a.amount; cap = param("campaign_cap"); }
+        "advertise" | "recruit" => {
+            if a.kind == "advertise" {
+                let topic = "topic|" + a.lever;
+                if !meter(this.used, topic, a.amount, param("campaign_cap") * 3.0) { return false; }
+                this.used[topic] = a.amount + if topic in this.used { this.used[topic] } else { 0.0 };
+            }
+            q = "persuade|" + a.actor; amt = a.amount; cap = param("campaign_cap");
+        }
         "register_voters" => { q = "register"; amt = a.amount; cap = 200.0; }
         "contract" => { q = "contract"; amt = a.amount; cap = 100000.0; }
         "evict" => { amt = a.share; cap = 0.01; }

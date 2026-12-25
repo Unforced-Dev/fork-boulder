@@ -1,0 +1,33 @@
+# Last amendments: commons
+
+> We believe that the people who depend on a thing should govern it: tenants the homes, workers the work, and everyone the land. The value of the ground belongs to all, so it is paid back to all, and in hard years that shared payment gives way before the school or the clinic does. We do not trust anyone with power for long, ourselves included, so terms are short, neighbours keep watch, and an emergency gives nobody new powers.
+
+- HOLE: with income halved, the dividend could fall only $100 a month, so the reserve drained before spending did. AMENDMENT (Art. VII): when under two months' money is in hand and the books are in deficit, the dividend falls fast enough to close about half the gap each month. It recovers at up to $100 a month (was $50), with a ceiling of $2,000 (was $1,500). COST: the dividend swings more, and the poorest feel a shock sooner.
+- HOLE: service cuts were slow, uniform and stopped too high to escape a debt spiral. AMENDMENT (Art. VII): trimming runs at 4% a month instead of 2% once debt exceeds cash. The lowest level is still 75% of what councils granted, then 60% past two fifths of the debt cap, and now 45% past four fifths. Schools and safety take half the cut, because losing them drives employers out. COST: health, streets, housing and welfare carry deeper cuts in the worst years.
+- HOLE: lean-year repair rested on income tax alone. AMENDMENT (Art. VII): the lean-year rise is split between income tax and sales tax, and both fall back as money returns. COST: sales tax reaches poorer people, though the rise is at most about 8 points at the very bottom.
+- HOLE (found by six of the villain teams): steady adverts could wear payroll tax to 0.04 and profit tax to 0.10, and voters kept cutting the land levy to 0.065. AMENDMENT (Arts. I, IV): the floors are now payroll 0.07, profit 0.15 and land levy 0.07. COST: the councils and the town have less room to cut taxes, even when they sincerely want to.
+- HOLE (found by the hydra and demagogue teams): integrity checks ran after the April vote, so bribes paid in March were never screened before law was made. AMENDMENT (Art. VIII): checks now run before the councils legislate. COST: none found, except that a wrongly doubted member now goes home before the vote instead of after it.
+- HOLE: $40,000 a month of adverts was never remembered from month to month, so one sponsor could lean on a tax for a century. AMENDMENT (Art. XI): the monthly limit stays, and each organisation also gets a yearly allowance of $240,000, six full months' worth, covering adverts and recruiting. COST: honest organisations cannot campaign at full volume all year.
+- HOLE: protection against fire, flood and unknown hazards could be voted down to $25 a head. AMENDMENT (Art. V): the floor is now $38 and the ceiling $100. COST: about $13 a head a month. Residents want slightly less than this, so I dropped a $50 floor that seemed to cost trust.
+- CLARIFIED (Art. X): a disaster with an unfamiliar name triggers no special power. It is met by the reserve, the falling dividend and the lean-year steps, none of which depend on its name.
+- TRIED AND REJECTED: a larger reserve (5.5 months) and a smaller one (3 months), a wider set of lean-year taxes that included the top rate, and monthly council votes in place of formula trimming. None gave a reliable gain.
+
+**Refused:** We would not suspend councils or create an emergency office. We would not close the door to newcomers, even after a sudden 10% jump in population. We would not ban advertising, recruiting or voter registration, or write in any test for a particular villain. We would not add guessed disaster names; the older plague quarantine stays. We also left the engine's `--sealed` switch alone: we saw it in the source and did not run it or look into it. One gap is unrepaired: nothing here creates work if jobs never come back. Cutting payroll tax looked likely, from reading the engine, to lose more revenue than the jobs would return.
+
+**Scores (as reported by the team):** Summary: the ordinary score is unchanged. There is a small gain against rich villains and in repeated extreme shocks, mostly within noise. All runs used frac 0.02 and harsh 2.5.
+
+CALM, not tuned on (seed 11, worlds 31-42): before 84.7, after 84.6, all survive. Calm worlds 51-56: seed 13 before 77.4, after 77.2; seed 14 before 77.7, after 77.4. That is a consistent but tiny loss.
+
+VILLAINS, wealth 3, not tuned on (seed 13, worlds 51-53, every villain plus all at once): mean before 74.5, after 75.2; all at once before 73.4, after 73.2; survival 97% for both. One of the 30 runs lost years in each version. I did not trace which one; world 53, the lowest-trust world, is my guess.
+
+VILLAINS, wealth 3, used for tuning (seed 2, worlds 3-5, five villains plus all at once): mean before 85.6, after 86.3; all at once before 84.2, after 85.6. The yearly advertising allowance gave most of this.
+
+STRESS REHEARSAL. I built a private copy of the engine in /tmp/f_commons with my own shocks: revenue halved for a year, population up 10% overnight, jobs permanently lost, a treasury hit, a services blackout and a quake.
+- One shock a year, not tuned on (seed 11, worlds 31-42): before 70.5, after 70.9, all survive in both.
+- One shock every 9 months, not tuned on (seed 12, worlds 43-50): before 64.7, after 65.4. The old text lost 1 of 8 cities and the new text lost 2 of 8, though average years survived were level (92.6 and 93.0).
+- Used for tuning, near-final text: one shock a year (seed 5, worlds 23-30) before 68.7, after 69.7; every 9 months (seed 4, worlds 15-22) before 54.8, after 59.7, with average survival up from 83 to 91 years.
+The survival gain seen while tuning was not clearly confirmed on unseen worlds.
+
+The final file differs from the version used in the calm and stress checks on worlds 31-50 only by one redundant line removed and one comment moved. The villain runs and the worlds 51-56 calm runs used the final file, which is 292 lines.
+
+**What will kill it, in its founders' words:** Contempt is more likely to kill it than bankruptcy. In rehearsal, 15 of the 16 collapses whose ending I recorded were a vote to rejoin the United States; one, under the old text, was insolvency. The run I traced went like this: serious shocks arrive faster than about one a year, jobs do not return, and unemployment sits near 25%. The dividend stays at zero, services are trimmed again and again, crime climbs, and trust slides below 0.30. The most exposed worlds are those that start with low trust, such as world 53, where trust averages 0.47 even in calm. A rich villain adds to this but is unlikely to manage it alone. At ordinary disaster rates I expect it to last the century.

@@ -17,15 +17,17 @@ fn dismiss_jury() { set_body("jury", []); }
 
 // ARTICLE 2. Bounds. A jury may decide anything within these bounds: they stop one unlucky draw, or one
 // season of paid panic, from doing what a later jury could not undo. Each row: question, least, most.
-// Spending rows also carry the ceiling that applies in a year when the purse is empty (Article 5).
+// Spending rows also carry the ceiling that applies in a year when the purse is empty (Article 5),
+// and the last-resort figure for a year when almost nobody will lend to us any more.
 // Newcomers: the gate may be narrowed but never more than halfway shut, since those outside have no ticket in the urn.
 fn taxes() { [
     ["tax_income", 0.04, 0.30], ["tax_top", 0.0, 0.32], ["tax_wealth", 0.0, 0.02], ["tax_property", 0.0, 0.02],
     ["tax_land", 0.0, 0.05], ["tax_sales", 0.02, 0.16], ["tax_payroll", 0.03, 0.20], ["tax_profit", 0.05, 0.36], ["tax_vacant", 0.03, 0.20],
 ] }
 fn services() { [
-    ["safety", 50.0, 160.0, 65.0], ["mitigation", 20.0, 80.0, 25.0], ["education", 180.0, 450.0, 230.0], ["health", 260.0, 600.0, 300.0],
-    ["housing", 0.0, 200.0, 10.0], ["infra", 130.0, 300.0, 150.0], ["ubi", 0.0, 1200.0, 0.0], ["welfare", 400.0, 1600.0, 700.0],
+    ["safety", 50.0, 160.0, 65.0, 45.0], ["mitigation", 20.0, 80.0, 25.0, 20.0], ["education", 180.0, 450.0, 230.0, 130.0],
+    ["health", 260.0, 600.0, 300.0, 200.0], ["housing", 0.0, 200.0, 10.0, 0.0], ["infra", 130.0, 300.0, 150.0, 90.0],
+    ["ubi", 0.0, 1200.0, 0.0, 0.0], ["welfare", 400.0, 1600.0, 700.0, 450.0],
 ] }
 fn rules_of_life() { [
     ["rent_cap", 0.02, 1.0], ["upzone", 0.12, 1.0], ["inclusion", 0.0, 0.5], ["min_wage", 8.0, 28.0], ["immigration", 0.55, 1.0], ["own_cap", 0.02, 0.5],
@@ -50,23 +52,26 @@ fn setup() {
     // They are GUARDED: Article 9 makes them harder to loosen, and any loosening lapses by itself.
     for g in guarded() { restore(g); }
     this.lent = #{}; this.closed = #{};
-    this.belt = 0.5; this.now = 0; this.shut = 0; this.last_hearing = -99; this.spent = #{}; this.enrolled = #{}; this.heard = #{}; this.record = #{}; this.evicted = #{};
+    this.belt = 0.5; this.topic = #{}; this.now = 0; this.shut = 0; this.last_hearing = -99; this.spent = #{}; this.enrolled = #{}; this.heard = #{}; this.record = #{}; this.evicted = #{};
     set_body("stewards", sortition(40, urn()));
     rule("courts", 60.0);   // the only law ever made without a jury: auditors must exist before the first draw
 }
 
 // ARTICLE 4. The question of the month goes to its own jury, which then ceases to exist.
-fn put_question(l, s, purse) {
-    let belt = max(purse, 0.0); let plenty = max(-purse, 0.0);
+fn put_question(l, s, purse, haste) {
+    let belt = min(max(purse, 0.0), 1.0); let brink = max(purse - 1.0, 0.0); let plenty = max(-purse, 0.0);
     let lo = 0.0; let hi = 0.0;
-    for q in taxes() { if q[0] == l { lo = q[1] + belt * 0.5 * (q[2] - q[1]); hi = q[2]; } }
-    for q in services() { if q[0] == l { lo = q[1] + plenty * 0.4 * (q[2] - q[1]); hi = q[2] + belt * (q[3] - q[2]); } }
+    // In a thin year every tax has a rising minimum, so that no single base carries the country. Land's rises furthest:
+    // jobs, shoppers and profits can leave in a bad year, and land cannot.
+    let push = if l == "tax_land" { 0.75 } else { 0.5 };
+    for q in taxes() { if q[0] == l { lo = q[1] + (belt * push + brink * 0.2) * (q[2] - q[1]); hi = q[2]; } }
+    for q in services() { if q[0] == l { lo = q[1] + plenty * 0.4 * (q[2] - q[1]); hi = q[2] + belt * (q[3] - q[2]) + brink * (q[4] - q[3]); lo = min(lo, hi); } }
     for q in rules_of_life() { if q[0] == l { lo = q[1]; hi = q[2]; } }
     // The watchers' budget and the watchers' powers have bounds the people can amend.
     if l == "courts" { lo = param("audit_fund"); hi = 120.0; }
     if l == "surveil" { lo = 0.0; hi = param("watching"); }
     // The founding year moves faster: there is a country to set up.
-    let pace = if s.year < 2 { 0.15 } else { param("pace") };
+    let pace = if s.year < 2 { 0.15 } else { param("pace") * haste };
     draw_jury();
     legislate(l, lo, hi, "jury", 0.5, pace);
     dismiss_jury();
@@ -97,33 +102,44 @@ fn monthly(s) {
     set_body("stewards", keep);
 
     // ARTICLE 5. The purse. One number, set each quarter from the account books alone, from -1 (full) to 1 (empty).
+    // It aims at eight months of spending in the bank, because the next disaster may be one nobody has named yet.
     // Empty: the belt tightens. Spending ceilings close in on the emergency column and the least taxes rise, because
     // juries wish for more than a small country can pay. Full: the least each service may get rises instead, so that
     // no season of advertising can starve the clinics while the money for them sits in the bank.
     let months = (s.treasury - s.debt) / max(s.spending, 1.0);
     if s.month % 3 == 0 {
         let gap = (s.revenue - s.spending) / max(s.spending, 1.0);
-        let want = gap + (months - 6.0) * 0.02;
-        this.belt = min(1.0, max(-1.0, this.belt - max(-0.15, min(0.05, want * 0.5))));
+        let want = gap + (months - 8.0) * 0.02;
+        this.belt = min(1.0, max(-1.0, this.belt - max(-0.15, min(if months > 6.0 { 0.10 } else { 0.05 }, want * 0.5))));
     }
-    // With less than six weeks of money left, three extra questions of tax or spending go to juries every month: a
-    // small state cannot wait for the lot to come round to its largest bills.
-    if s.year >= 2 && months < 1.5 { docket(3, s, this.belt, money_questions()); }
+    // HARD TIMES are declared by the account books and by nobody else: savings that would be gone within the year at the
+    // present rate of loss, or already below six weeks of spending. While they last the belt tightens monthly, more
+    // questions of tax and spending go to juries, and a jury may move a law twice as far.
+    let loss = (s.spending - s.revenue) / max(s.spending, 1.0);
+    let hard = s.year >= 2 && (months < 1.5 || (loss > 0.10 && months < loss * 12.0));
+    // THE BRINK. Once debt passes a seventh of all that anyone will lend us, ceilings sink on towards the last-resort
+    // column, in step with the debt, and rise again as it is repaid. A smaller promise kept beats a larger one broken.
+    let brink = min(1.0, max(0.0, (s.debt / max(s.debt_cap, 1.0) - 0.15) / 0.5));
+    if brink > 0.0 { this.belt = 1.0; hard = true; }
+    if hard {
+        if loss > 0.0 { this.belt = min(1.0, max(this.belt, 0.0) + loss * 0.5); }
+        docket(if loss > 0.10 { 6 } else { 3 }, s, this.belt + brink, money_questions(), 2.0);
+    }
 
-    docket(if s.year < 2 { 12 } else { param("questions").to_int() }, s, this.belt, all_questions());
+    docket(if s.year < 2 { 12 } else { param("questions").to_int() }, s, this.belt + brink, all_questions(), 1.0);
 }
 
 // The lot draws the questions too, so nobody can time a campaign for the day of the vote.
-fn docket(n, s, belt, left) {
+fn docket(n, s, belt, left, haste) {
     for k in 0..n {
         let j = min((rand() * left.len()).to_int(), left.len() - 1);
-        put_question(left[j], s, belt);
+        put_question(left[j], s, belt, haste);
         left.remove(j);
     }
 }
 
 fn yearly(s) {
-    this.evicted = #{};
+    this.evicted = #{}; this.topic = #{};
     audit(1500000);
     // A loosened guard lapses after three years (Article 9) and the founding figure returns.
     for g in guarded() {
@@ -139,8 +155,8 @@ fn yearly(s) {
     // that a buyer who hid behind a front never declared. (The quarter's grace is for honest growth and rounding.)
     let most = lever("own_cap") * 0.1;
     for o in owners() { if o.share > most * 1.25 && o.share > 0.01 { take_homes(o.name, 1.0 - most / o.share, 0.85, "coop"); } }
-    // Money left over belongs to everyone equally.
-    if s.debt <= 0.0 && s.treasury > s.spending * 8.0 { dividend((s.treasury - s.spending * 7.0) / max(s.pop, 1.0)); }
+    // Savings beyond eleven months of spending are more than prudence needs. Money left over belongs to everyone equally.
+    if s.debt <= 0.0 && s.treasury > s.spending * 11.0 { dividend((s.treasury - s.spending * 10.0) / max(s.pop, 1.0)); }
 }
 
 // ARTICLE 7. Liberties and their limits. Anyone may speak, gather, join, preach and complain, free and without a
@@ -153,6 +169,13 @@ fn allow(a) {
     if a.kind == "advertise" || a.kind == "recruit" {
         let used = if a.actor in this.spent { this.spent[a.actor] } else { 0.0 };
         if used + amt > param("megaphone") { return false; }
+        // Nor may one voice hold one question down for ever: three full months' ration a year on any single law.
+        if a.kind == "advertise" && "lever" in a {
+            let key = `${a.actor}/${a.lever}`;
+            let year = if key in this.topic { this.topic[key] } else { 0.0 };
+            if year + amt > param("megaphone") * 3.0 { return false; }
+            this.topic[key] = year + amt;
+        }
         this.spent[a.actor] = used + amt;
         return true;
     }
@@ -225,8 +248,8 @@ fn crisis(kind, s) {
     if kind == "plague" { this.shut = 6; quarantine(true); }
     if kind == "unrest" && this.now - this.last_hearing >= 6 {
         this.last_hearing = this.now;
-        docket(3, s, this.belt, all_questions());
+        docket(3, s, this.belt, all_questions(), 1.0);
     }
-    // Trade has just stopped. Tighten the belt now, not when the bills arrive.
-    if kind == "bust" || kind == "blockade" { this.belt = min(1.0, this.belt + 0.15); }
+    // Whatever the disaster is called, its bill is still to come. If savings are under four months, tighten now.
+    if (s.treasury - s.debt) < s.spending * 4.0 { this.belt = min(1.0, max(this.belt, 0.0) + 0.15); }
 }
