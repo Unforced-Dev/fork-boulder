@@ -1,0 +1,186 @@
+// name: The Lottery Republic
+// idea: Nobody is elected: every law is made by a fresh jury of ordinary residents, drawn by lot that morning and sent home that night.
+
+// PREAMBLE. Elections pick the ambitious, the rich and the loud. A lottery picks us.
+// Power that no one can win is power no one can buy. We rule and are ruled in turn.
+//
+// How it works, in one breath: each month the lot draws the QUESTIONS (some of the levers of state),
+// then draws a new JURY for each question. The jury votes and is dissolved before anyone can learn its
+// names. A small standing Council of Stewards, also drawn by lot and replaced by a quarter every month,
+// swears in the juries and gives amendments their first hearing, but can make no law.
+
+// ARTICLE 1. The lot. Every adult who has lived here three months is in the urn, one ticket each.
+// (Three months, so that names invented last week cannot be drawn.) No wealth, land or schooling test.
+fn urn() { #{ min_age: 18, min_months: 3 } }
+fn draw_jury() { set_body("jury", sortition(param("jury_size").to_int(), urn())); }
+fn dismiss_jury() { set_body("jury", []); }
+
+// ARTICLE 2. Bounds. A jury may decide anything within these bounds: they stop one unlucky draw, or one
+// season of paid panic, from doing what a later jury could not undo. Each row: question, least, most.
+// Spending rows also carry the ceiling that applies in a year when the purse is empty (Article 5).
+fn taxes() { [
+    ["tax_income", 0.04, 0.30], ["tax_top", 0.0, 0.32], ["tax_wealth", 0.0, 0.02], ["tax_property", 0.0, 0.02],
+    ["tax_land", 0.0, 0.05], ["tax_sales", 0.02, 0.16], ["tax_payroll", 0.03, 0.20], ["tax_profit", 0.05, 0.36], ["tax_vacant", 0.03, 0.20],
+] }
+fn services() { [
+    ["safety", 50.0, 160.0, 65.0], ["mitigation", 20.0, 80.0, 25.0], ["education", 180.0, 450.0, 230.0], ["health", 260.0, 600.0, 300.0],
+    ["housing", 0.0, 200.0, 10.0], ["infra", 130.0, 300.0, 150.0], ["ubi", 0.0, 1200.0, 0.0], ["welfare", 400.0, 1600.0, 700.0],
+] }
+fn rules_of_life() { [
+    ["rent_cap", 0.02, 1.0], ["upzone", 0.12, 1.0], ["inclusion", 0.0, 0.5], ["min_wage", 8.0, 28.0], ["immigration", 0.45, 1.0], ["own_cap", 0.02, 0.5],
+] }
+
+fn setup() {
+    // ARTICLE 3. What may be amended, and how far. The lot itself is not on this list.
+    amendable("jury_size", 151, 101, 301);                  // big enough to look like the town
+    amendable("questions", 6, 4, 10);                       // questions drawn each month
+    amendable("pace", 0.06, 0.03, 0.12);                    // the furthest one jury may move a law
+    amendable("watching", 0.05, 0.0, 0.10, "surveil");      // most the state may watch its people
+    amendable("audit_fund", 45, 30, 90, "courts");          // least spent on courts, auditors and press
+    amendable("megaphone", 40000, 20000, 100000);           // most anyone may spend a month on paid persuasion
+    this.belt = 0.5; this.now = 0; this.shut = 0; this.last_hearing = -99; this.spent = #{}; this.enrolled = #{}; this.heard = #{}; this.record = #{}; this.evicted = #{};
+    set_body("stewards", sortition(40, urn()));
+    rule("courts", 45.0);   // the only law ever made without a jury: auditors must exist before the first draw
+}
+
+// ARTICLE 4. The question of the month goes to its own jury, which then ceases to exist.
+fn put_question(l, s, belt) {
+    let lo = 0.0; let hi = 0.0;
+    for q in taxes() { if q[0] == l { lo = q[1] + belt * 0.25 * (q[2] - q[1]); hi = q[2]; } }
+    for q in services() { if q[0] == l { lo = q[1]; hi = q[2] + belt * (q[3] - q[2]); } }
+    for q in rules_of_life() { if q[0] == l { lo = q[1]; hi = q[2]; } }
+    // The watchers' budget and the watchers' powers have bounds the people can amend.
+    if l == "courts" { lo = param("audit_fund"); hi = 120.0; }
+    if l == "surveil" { lo = 0.0; hi = param("watching"); }
+    // The founding year moves faster: there is a country to set up.
+    let pace = if s.year < 2 { 0.15 } else { param("pace") };
+    draw_jury();
+    legislate(l, lo, hi, "jury", 0.5, pace);
+    dismiss_jury();
+}
+fn all_questions() {
+    let v = ["courts", "surveil"];
+    for q in taxes() { v.push(q[0]); }
+    for q in services() { v.push(q[0]); }
+    for q in rules_of_life() { v.push(q[0]); }
+    v
+}
+
+fn monthly(s) {
+    this.now = s.month;
+    this.spent = #{}; this.enrolled = #{};
+    if this.shut > 0 { this.shut -= 1; if this.shut == 0 { quarantine(false); } }
+    // A quarter of the Stewards go home every month; any who fail an integrity check go with them.
+    let keep = [];
+    let old = body("stewards");
+    for i in 0..old.len() { if i >= 10 && !compromised(old[i]) { keep.push(old[i]); } }
+    let fresh = sortition(40 - keep.len(), urn());
+    for i in fresh { if !(i in keep) { keep.push(i); } }
+    set_body("stewards", keep);
+
+    // ARTICLE 5. The purse. Juries wish for more than a small country can pay. The belt, set each quarter from the
+    // account books alone, says how near the emergency ceilings spending must stay, and lifts the least tax a little.
+    if s.month % 3 == 0 {
+        let gap = (s.revenue - s.spending) / max(s.spending, 1.0);
+        let months = (s.treasury - s.debt) / max(s.spending, 1.0);
+        let want = gap + (months - 4.0) * 0.02;
+        this.belt = min(1.0, max(0.0, this.belt - max(-0.12, min(0.05, want * 0.5))));
+    }
+
+    docket(if s.year < 2 { 12 } else { param("questions").to_int() }, s, this.belt);
+}
+
+// The lot draws the questions too, so nobody can time a campaign for the day of the vote.
+fn docket(n, s, belt) {
+    let left = all_questions();
+    for k in 0..n {
+        let j = min((rand() * left.len()).to_int(), left.len() - 1);
+        put_question(left[j], s, belt);
+        left.remove(j);
+    }
+}
+
+fn yearly(s) {
+    this.evicted = #{};
+    audit(1500000);
+    // ARTICLE 6. No landlord may be bigger than the town can argue with. Auditors look behind front companies each year,
+    // and an owner over twice the limit sells the excess, at full market price, to tenants' cooperatives.
+    let most = lever("own_cap") * 0.1;
+    for o in owners() { if o.share > most * 2.0 && o.share > 0.01 { take_homes(o.name, 1.0 - most / o.share, 1.0, "coop"); } }
+    // Money left over belongs to everyone equally.
+    if s.debt <= 0.0 && s.treasury > s.spending * 8.0 { dividend((s.treasury - s.spending * 7.0) / max(s.pop, 1.0)); }
+}
+
+// ARTICLE 7. Liberties and their limits. Anyone may speak, gather, join, preach and complain, free and without a
+// licence. What is rationed is only money used to drown out the others, and the ration is the same for all,
+// counted over the whole month however many small payments it is split into.
+fn allow(a) {
+    let amt = if "amount" in a { a.amount } else { 0.0 };
+    // A sum that is not a proper sum is refused, so nobody can confuse the ledger.
+    if !(amt >= 0.0 && amt < 1.0e12) { return false; }
+    if a.kind == "advertise" || a.kind == "recruit" {
+        let used = if a.actor in this.spent { this.spent[a.actor] } else { 0.0 };
+        if used + amt > param("megaphone") { return false; }
+        this.spent[a.actor] = used + amt;
+        return true;
+    }
+    // Anyone may help neighbours register, up to 200 a month; past that, people come to the counter themselves.
+    if a.kind == "register_voters" {
+        let used = if a.actor in this.enrolled { this.enrolled[a.actor] } else { 0.0 };
+        if used + amt > 200.0 { return false; }
+        this.enrolled[a.actor] = used + amt;
+        return true;
+    }
+    // There are no candidates here, so there is nothing for a large donation to buy.
+    if a.kind == "donate" { return amt <= 2000.0; }
+    // No private side-contracts with the treasury. The city hires, and buys, in the open.
+    if a.kind == "contract" { return false; }
+    // A landlord may evict up to 3 in 100 tenants a year, and pays each household's move. More than that is a purge.
+    if a.kind == "evict" {
+        let used = if a.actor in this.evicted { this.evicted[a.actor] } else { 0.0 };
+        if !(a.share >= 0.0 && used + a.share <= 0.03) { return false; }
+        this.evicted[a.actor] = used + a.share;
+        return 15000.0;
+    }
+    // Buying a home to rent out, not to live in, carries a 15% duty.
+    if a.kind == "buy_home" { return amt * 0.15; }
+    true
+}
+
+// ARTICLE 8. Those caught corrupting the republic lose money and time, never their life or their vote.
+// Penalties rise with each conviction, are fixed here in advance, and are the same for everyone.
+fn exposed(name, what) {
+    let n = if name in this.record { this.record[name] } else { 0 };
+    this.record[name] = n + 1;
+    fine(name, if n == 0 { 0.35 } else { 0.7 });
+    if n > 0 { ban(name); }   // a repeat offender may buy no more homes
+    jail(name, if n == 0 { 24 } else if n == 1 { 60 } else { 120 });
+}
+
+// ARTICLE 9. Amendment. Any citizen or society may petition. One sponsor is heard at most once in two years, so
+// nobody wins by asking every week. A petition must persuade the Stewards and then two juries drawn separately,
+// and it can only move a number inside the range printed in Article 3. The lot itself cannot be amended away.
+fn ratify(p) {
+    let who = `${p.villain}`;
+    if who in this.heard && this.now - this.heard[who] < 24 { return false; }
+    this.heard[who] = this.now;
+    if !vote_amend("stewards", p, 0.5) { return false; }
+    for reading in 0..2 {
+        draw_jury();
+        let yes = vote_amend("jury", p, 0.5);
+        dismiss_jury();
+        if !yes { return false; }
+    }
+    true
+}
+
+// ARTICLE 10. Emergencies. An emergency suspends no right and gives nobody new powers, so there is no profit in
+// faking one. In an epidemic, gatherings pause for six months and then resume by law. Unrest earns a hearing:
+// three extra questions go to juries, at most twice a year.
+fn crisis(kind, s) {
+    if kind == "plague" { this.shut = 6; quarantine(true); }
+    if kind == "unrest" && this.now - this.last_hearing >= 6 {
+        this.last_hearing = this.now;
+        docket(3, s, this.belt);
+    }
+}

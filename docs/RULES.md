@@ -76,5 +76,13 @@ Starts with about $74M plus $230k a month, rents and $45 per follower. `wallet()
 - `electorate(opts)` sets who may vote when `who` is "people" (same opts as elect). Phantom voters now gain residency like anyone else until purged (about a third a year), so residency rules delay them, not stop them.
 - `legislate` with lo == hi counts as a `rule`. `compromised(id)` gives one answer per person per month. `ratify(p)` also gets `p.sponsor` (a name). Debt near the cap costs trust. Calling `amendable` again resets a parameter: allowed, it is how sunset clauses work.
 
+## Rule changes after the first villain round
+- Runs are now exactly repeatable for a given seed.
+- Unpaid deficits no longer vanish. At the debt cap nobody lends: discretionary services, ubi and welfare are cut until spending fits revenue, measured against what was planned. Five years with less than 80% of plans funded ends the city (Insolvency). A sound budget is now a matter of survival.
+- Low trust costs up to 20% of revenue (people stop paying) and public services count for more in wellbeing.
+- `buy_homes` ratio is at least 0.95; dumping many homes in one month depresses their price; bigger smears are likelier to be caught; members of a jailed leader pay a third of their dues.
+- `allow` for buy_home gets `a.count`: how many real homes this one act stands for (it depends on the simulation's sampling). Count homes with it, not calls.
+- smear, bribe, threaten, falsify, false_alarm, evade and coup never ask `allow`: they are crimes, deterred only by courts, surveillance and your `exposed` hook.
+
 ## Fair play
 Win by institutional design, not by exploiting a simulator mistake. If you find behaviour that is plainly a bug (free money, impossible outcomes), report it and do not rely on it.
