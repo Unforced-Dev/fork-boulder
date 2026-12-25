@@ -174,14 +174,19 @@ for bgid,row in J.iterrows():
         k=min(len(q_),max(1,int(n/ (4 if s!=2 else 25)))); q_=rng.permutation(q_)[:k]; v=rng.lognormal(0,1.15,k); x=rng.multinomial(n,v/v.sum())
         firms+= [(int(a_),s,int(e_)) for a_,e_ in zip(q_,x) if e_>0]
 print('firms',len(firms),'jobs',sum(f_[2] for f_ in firms))
-ppl=np.array(people); hs=np.array(house); print('households',len(hs)-gqn,'people',len(ppl),'(household',nhp,')')
+ppl=np.array(people); hs=np.array(house)
+# microdata rents and values lag the city's medians, so scale both to match them
+SC={}
+for k,c_,o_,t_ in (('rent',2,0,'b25064'),('value',3,1,'b25077')):
+    q=hs[:,1]==o_; f=place(t_)[1]/np.median(hs[q&(hs[:,c_]>0),c_]); hs[q,c_]=np.round(hs[q,c_]*f); SC[k]=round(float(f),3)
+print('scaled',SC); print('households',len(hs)-gqn,'people',len(ppl),'(household',nhp,')')
 hinc=np.bincount(ppl[:,0],ppl[:,7]+ppl[:,8],len(hs)); r=hs[:,1]==0; o=hs[:,1]==1
 def gini(v): v=np.sort(v); n=len(v); return 2*(np.arange(1,n+1)@v)/(n*v.sum())-(n+1)/n
 chk={'population':(len(ppl),place('b01003')[1]),'median household income':(float(np.median(hinc[r|o])),place('b19013')[1]),'median gross rent':(float(np.median(hs[r&(hs[:,2]>0),2])),place('b25064')[1]),'median home value':(float(np.median(hs[o,3])),place('b25077')[1]),'owner share':(o.sum()/(o|r).sum(),place('b25003')[2]/place('b25003')[1]),'income gini':(gini(hinc[r|o]),place('b19083')[1]),'share 18-24':(((ppl[:,1]>=18)&(ppl[:,1]<25)).mean(),float((lambda m:sum(m[k]+m[k+24] for k in range(7,11))/m[1])(place('b01001')))),'share 65+':((ppl[:,1]>=65).mean(),float((lambda m:sum(m[k]+m[k+24] for k in range(20,26))/m[1])(place('b01001'))))}
 for k,(a_,t_) in chk.items(): print(f'{k:26s} synthetic {a_:12.3f}  census {t_:12.3f}')
 used=sorted(set(b.bg)); rm={k:i for i,k in enumerate(used)}
 ko=lambda a_,p=1:[round(float(v),p) for v in a_]
-json.dump(dict(meta=dict(lon0=LON0,lat0=LAT0,od=OD,targets={k:float(v[1]) for k,v in chk.items()},synthetic={k:float(v[0]) for k,v in chk.items()}),
+json.dump(dict(meta=dict(lon0=LON0,lat0=LAT0,od=OD,targets={k:float(v[1]) for k,v in chk.items()},synthetic={k:float(v[0]) for k,v in chk.items()},scaled=SC),
  bgs=[geoid[k] for k in used], b=dict(x=ko(b.x),y=ko(b.y),z=ko(b.z),h=ko(b.h),area=ko(b.area),bg=[rm[k] for k in b.bg],use=list(b.use),units=units.tolist(),flood=b.flood.tolist(),fire=b.fire.tolist()),
  hh=dict(zip(['b','own','rent','value','mort','mv','bd'],hs.T.tolist())),p=dict(zip(['hh','age','sex','edu','emp','stu','sec','wage','oth'],ppl.T.tolist())),f=dict(zip(['b','sec','jobs'],np.array(firms).T.tolist()))),open('data/built/city.json','w'),separators=(',',':'))
 pickle=__import__('pickle'); pickle.dump(dict(g=list(b.g),city=city,bg=[BG[k][1] for k in used]),open('data/raw/geom.pkl','wb')); np.savez_compressed('data/raw/dem.npz',dem=DEM,x0=x0,y0=y0)

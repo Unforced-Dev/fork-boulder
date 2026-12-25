@@ -1,0 +1,70 @@
+{
+ "lessons": [
+  [
+   "A budget that fixes itself",
+   "Both winners cut spending and raise taxes a little each month when money runs short, then undo it. Take that rule out and the Single Tax Republic survives 1 century in 128 instead of 123. The commonwealth drops from 82% to 33%."
+  ],
+  [
+   "Tight limits beat clever institutions",
+   "Letting officials set taxes and services almost anywhere cost each winner 11 or 12 points. Swapping juries and councils for one ordinary elected council made no measurable difference."
+  ],
+  [
+   "The famous ideas did little",
+   "The land tax could be swapped for ordinary taxes raising the same money. Tenant control of housing and breaking up big landlords had no measurable effect on the commonwealth’s score."
+  ],
+  [
+   "People need to be asked",
+   "With no votes at all, the commonwealth’s trust fell by almost half. With votes that could barely change anything, the commonwealth lost only about a point. Part of this is built in: the simulator punishes a city that stops voting."
+  ],
+  [
+   "Cap the money in politics",
+   "Without spending limits, one faction took over the commonwealth in 10 of 112 centuries with villains. With them, it never happened."
+  ],
+  [
+   "Hope counts as infrastructure",
+   "Of the 73 times one of the seven fell in the finale, 66 were votes to rejoin the United States. Only 7 were bankruptcies."
+  ]
+ ],
+ "union": {
+  "title": "Then their merger beat them both",
+  "text": [
+   "After the finale, two teams stripped the winners for parts to see what each article was worth. A third used what they learned to write a shorter constitution. It is called the Common Ground. It keeps the jury drawn by lot, the land levy, the shared dividend and the self-repairing budget, and drops the four councils, the audits and the landlord buyouts.",
+   "I then ran all three in 80 worlds none of them had seen."
+  ],
+  "head": [
+   "Average score (survived)",
+   "Common Ground",
+   "Single Tax",
+   "Commonwealth"
+  ],
+  "rows": [
+   [
+    "No villain",
+    "82.4 (100%)",
+    "79.2 (98%)",
+    "78.9 (96%)"
+   ],
+   [
+    "All 13 villains",
+    "79.1 (92%)",
+    "74.9 (83%)",
+    "73.0 (69%)"
+   ],
+   [
+    "No villain, brutal",
+    "76.3 (94%)",
+    "72.7 (94%)",
+    "71.0 (81%)"
+   ],
+   [
+    "All 13 villains, brutal",
+    "73.0 (91%)",
+    "70.2 (88%)",
+    "65.8 (78%)"
+   ]
+  ],
+  "after": "Brutal means disasters 2.5 times as often and villains ten times as rich. Only the brutal lead over the Single Tax Republic with all 13 villains is within the noise. Two cautions: its author knew the finale’s conditions, which the parents did not, and no villain has yet been written to attack it. Its settings also lean on this model, including a 10% yearly land levy and a minimum wage of $9 to $14.",
+  "run": "union-finale",
+  "button": "Watch the Common Ground"
+ }
+}
