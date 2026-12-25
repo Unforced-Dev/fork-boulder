@@ -69,5 +69,12 @@ First lines: `// name: ...` and `// idea: one sentence`.
 Starts with about $74M plus $230k a month, rents and $45 per follower. `wallet() heat() members() my_homes() my_power() home_price() officials() bodies() body(n) greed(id) is_mine(id) params() lever(l) entities()`
 `agenda(lever, target)` what your people in office push · `shell(name)` $60k, returns an entity id · `buy_homes(entity, n, price_ratio)` · `sell_homes(entity, n)` · `set_markup(m)` · `withhold(share)` · `evict(share)` · `bribe(id, dollars)` · `threaten(id)` · `run_candidates(n, dollars_each)` (they stand at the next election) · `campaign(lever, +1|-1, dollars)` · `smear(dollars)` · `recruit(dollars)` · `import_voters(n)` · `evade(share)` · `embezzle(dollars)` · `propose(param, value)` · `falsify(0-0.5)` · `false_alarm(dollars)` · `coup()`. Illegal acts can be caught; odds rise with courts funding and surveillance.
 
+## Rule changes after the founding conventions (all reported by founders)
+- Negative and non-finite amounts are treated as 0 before your `allow` sees them. Fees apply to every act that asks `allow`, reach the treasury, and are charged per home bought; ordinary investors now walk away from high fees.
+- `evade embezzle smear falsify false_alarm coup` work once a month, `campaign` once per lever per month. Each candidate costs at least $5,000 to file, and ordinary citizens always appear on the ballot.
+- Capture is remembered from the moment of the vote, followers drawn into a body count, and dissolving a body hides nothing.
+- `electorate(opts)` sets who may vote when `who` is "people" (same opts as elect). Phantom voters now gain residency like anyone else until purged (about a third a year), so residency rules delay them, not stop them.
+- `legislate` with lo == hi counts as a `rule`. `compromised(id)` gives one answer per person per month. `ratify(p)` also gets `p.sponsor` (a name). Debt near the cap costs trust. Calling `amendable` again resets a parameter: allowed, it is how sunset clauses work.
+
 ## Fair play
 Win by institutional design, not by exploiting a simulator mistake. If you find behaviour that is plainly a bug (free money, impossible outcomes), report it and do not rely on it.
