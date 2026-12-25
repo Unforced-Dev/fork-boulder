@@ -48,7 +48,7 @@ Frozen texts (checksums in docs/history/frozen_md5.txt, unchanged). Villains 3x 
 
 - **Georgia and commons are tied.** Paired over 96 world-histories (finale plus the 48-world calm check) the difference is +0.44, 95% interval -0.23 to 1.16. Both beat oracle (by 1.9 and 1.5; intervals exclude zero). Within single test sets the top three are not always separable.
 - Across 2,000 random scoring rules one of the two always came first (georgia 70%, commons 30% of rules, finale data).
-- No villain ever seized power in the finale. Among the seven, 61 of 68 collapses were votes to rejoin the United States; 7 were insolvency.
+- No villain ever seized power in the finale. Among the seven, 66 of 73 collapses were votes to rejoin the United States; 7 were insolvency.
 - Single sealed villains changed scores by less than a point on average; all five together cost 3. World 204 broke all seven at least once.
 - The control is a one-page charter that was never repaired, and three villain scripts error on it because it has no amendable clauses. Its low score says little about real councils.
 - Persuasion may be too weak in this model, and policy effects on wellbeing are small. Survival differences are more meaningful than small score differences.

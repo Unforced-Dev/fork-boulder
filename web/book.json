@@ -1,0 +1,308 @@
+{
+ "headline": "Two very different constitutions tied for first",
+ "lede": "Seven teams of AI agents wrote constitutions as working programs. Thirteen more programs, the villains, tried to wreck them over three rounds. In the sealed finale the founders could not respond: five new villains, three times the money, more disasters, and kinds of disaster nobody had seen. Each bar averages 144 simulated centuries.",
+ "rankNote": "Score out of 100: how long the city lasts, how people live, how the worst-off tenth live, and how free they are. The top two are a statistical tie. Point at or tab to a bar for detail.",
+ "rank": [
+  {
+   "id": "georgia",
+   "name": "Single Tax Republic",
+   "idea": "Land rent pays for the city and comes home as an equal dividend",
+   "score": 77.3,
+   "surv": 97,
+   "hover": "Single Tax Republic: average wellbeing 0.77, worst-off tenth 0.59, freedom 0.96, trust 0.52. Average life 99 of 100 years."
+  },
+  {
+   "id": "commons",
+   "name": "Commonwealth of Boulder Creek",
+   "idea": "Tenants govern homes, workers govern work, neighbours drawn by lot keep watch",
+   "score": 77.2,
+   "surv": 94,
+   "hover": "Commonwealth of Boulder Creek: average wellbeing 0.76, worst-off tenth 0.60, freedom 0.95, trust 0.61. Average life 99 of 100 years."
+  },
+  {
+   "id": "oracle",
+   "name": "Republic of Bets",
+   "idea": "Every policy is a public bet, undone if life does not improve",
+   "score": 75.5,
+   "surv": 96,
+   "hover": "Republic of Bets: average wellbeing 0.76, worst-off tenth 0.59, freedom 0.92, trust 0.58. Average life 99 of 100 years."
+  },
+  {
+   "id": "madison",
+   "name": "Second Madison",
+   "idea": "Three chambers chosen three ways must all agree",
+   "score": 73.8,
+   "surv": 96,
+   "hover": "Second Madison: average wellbeing 0.75, worst-off tenth 0.59, freedom 0.92, trust 0.58. Average life 99 of 100 years."
+  },
+  {
+   "id": "lot",
+   "name": "Lottery Republic",
+   "idea": "A fresh jury for every question, dissolved after the vote",
+   "score": 73.4,
+   "surv": 96,
+   "hover": "Lottery Republic: average wellbeing 0.74, worst-off tenth 0.58, freedom 0.93, trust 0.63. Average life 99 of 100 years."
+  },
+  {
+   "id": "swiss",
+   "name": "Mesa Assemblies",
+   "idea": "Every law goes to a popular vote every year",
+   "score": 73.0,
+   "surv": 94,
+   "hover": "Mesa Assemblies: average wellbeing 0.75, worst-off tenth 0.58, freedom 0.92, trust 0.61. Average life 98 of 100 years."
+  },
+  {
+   "id": "canyon",
+   "name": "Free Canyon Compact",
+   "idea": "A small state, strong rights, taxes hard to raise",
+   "score": 72.0,
+   "surv": 77,
+   "hover": "Free Canyon Compact: average wellbeing 0.75, worst-off tenth 0.58, freedom 0.97, trust 0.42. Average life 94 of 100 years."
+  },
+  {
+   "id": "status_quo",
+   "name": "Today's Boulder charter",
+   "idea": "A nine-seat elected council. The control: never repaired between rounds",
+   "score": 27.9,
+   "surv": 6,
+   "hover": "Today's Boulder charter: average wellbeing 0.73, worst-off tenth 0.57, freedom 0.81, trust 0.54. Average life 39 of 100 years."
+  }
+ ],
+ "matrix": {
+  "title": "No villain ever took power in the finale",
+  "note": "Average score by attacker. Darker is worse. Compare across a row within the first seven columns, which share the same 12 worlds; the last two use other worlds. Differences under about 2 points are mostly noise.",
+  "cols": [
+   "No villain",
+   "Learner",
+   "Dynasty",
+   "Swarm",
+   "Reformer",
+   "Profiteer",
+   "All 5 sealed",
+   "All 13",
+   "All 13, standard world"
+  ],
+  "rows": [
+   {
+    "name": "Single Tax Republic",
+    "v": [
+     77.8,
+     77.8,
+     77.7,
+     78.2,
+     78.8,
+     78.4,
+     76.3,
+     74.3,
+     77.6
+    ]
+   },
+   {
+    "name": "Commonwealth of Boulder Creek",
+    "v": [
+     78.2,
+     78.7,
+     77.7,
+     76.8,
+     78.2,
+     77.8,
+     76.3,
+     75.1,
+     75.4
+    ]
+   },
+   {
+    "name": "Republic of Bets",
+    "v": [
+     76.3,
+     76.3,
+     74.7,
+     76.2,
+     76.9,
+     76.5,
+     72.5,
+     73.0,
+     75.4
+    ]
+   },
+   {
+    "name": "Second Madison",
+    "v": [
+     74.5,
+     73.8,
+     75.1,
+     75.5,
+     74.9,
+     75.2,
+     71.2,
+     71.7,
+     73.4
+    ]
+   },
+   {
+    "name": "Lottery Republic",
+    "v": [
+     74.6,
+     74.2,
+     73.2,
+     74.8,
+     74.2,
+     71.3,
+     70.5,
+     72.9,
+     72.6
+    ]
+   },
+   {
+    "name": "Mesa Assemblies",
+    "v": [
+     75.7,
+     74.4,
+     73.9,
+     74.5,
+     74.8,
+     74.9,
+     70.2,
+     68.3,
+     71.5
+    ]
+   },
+   {
+    "name": "Free Canyon Compact",
+    "v": [
+     71.5,
+     74.5,
+     71.9,
+     75.2,
+     73.7,
+     70.9,
+     70.6,
+     67.1,
+     73.6
+    ]
+   },
+   {
+    "name": "Today's Boulder charter",
+    "v": [
+     38.4,
+     20.7,
+     44.2,
+     38.4,
+     38.4,
+     32.6,
+     22.9,
+     6.6,
+     6.4
+    ]
+   }
+  ],
+  "lo": 20,
+  "hi": 80
+ },
+ "bookNote": "Each story is one simulated history, and the button replays it on the map above. The first two happened to early drafts. Their founders repaired the holes, and those attacks never worked again.",
+ "chapters": [
+  {
+   "title": "The republic that voted itself broke",
+   "when": "Single Tax Republic, first draft. Bankrupt in year 19.",
+   "text": [
+    "The city lived on a tax on land and paid every resident a share. The lobbyist persuaded voters to cap taxes on work. The saboteur, a foreign office that wanted the city back, persuaded them to raise their own dividend and trim the land tax. Nearly all of it was legal.",
+    "The dividend was paid before the bills. When the United States closed the road twice, there was nothing left to cut. The repair was one idea: in bad years the shared payment shrinks by a published rule, before the city goes under."
+   ],
+   "run": "georgia-bankrupt",
+   "button": "Watch it go broke"
+  },
+  {
+   "title": "The landlord with an army",
+   "when": "Free Canyon Compact, first draft. Seized in year 84.",
+   "text": [
+    "Keystone & Latch Estates bought homes through shell companies for 77 years, until it was worth about $725 million. Auditors kept exposing the shells, but the law never made it sell.",
+    "Then it sold up by choice, bought ads and smears until trust collapsed, and spent the rest on recruits. Its following went from 166 people to 51,566 in about a year, and it marched on city hall. The law had put a price on recruiting where it needed a limit."
+   ],
+   "run": "canyon-coup",
+   "button": "Watch the coup"
+  },
+  {
+   "title": "Twelve years of the old charter",
+   "when": "Today's Boulder charter, against all 13 villains. Bankrupt in year 12.",
+   "text": [
+    "A cyberattack wiped the tax rolls in year 3 and the city never got out of debt again. The learning villain kept rewriting the rules for political donations and supermajorities, up and down, because nothing stopped the same question coming back every month.",
+    "Its coup failed in hours. It did not matter. Services thinned, trust fell from 0.6 to 0.2, and the money ran out."
+   ],
+   "run": "charter",
+   "button": "Watch the charter fail"
+  },
+  {
+   "title": "Freedom, and nobody to call",
+   "when": "Free Canyon Compact, final text, against all 13 villains. Rejoined the United States in year 81.",
+   "text": [
+    "It had the most freedom of any city and the least trust. Automation came four times in a decade, the road closed again and again, and trust fell under 0.3 by year 30. Raising taxes took two thirds of the voters, so services wore thin for thirty years.",
+    "Nobody seized anything. People voted to go home."
+   ],
+   "run": "canyon-finale",
+   "button": "Watch the vote come"
+  },
+  {
+   "title": "World 204",
+   "when": "The world that beat all seven at least once. Here, the Single Tax Republic in year 55.",
+   "text": [
+    "The model has a dial for everything I had to guess: what people want, what makes life good, how hard loss hits. World 204 is one random setting of those dials, and every constitution fell there at least once.",
+    "Forty-two disasters and busts arrived in fifty-five years, five of them earthquakes. In year 40 the republic had $2.8 billion in the bank and was losing its people anyway. Most of the deaths in the finale looked like this one: despair, not debt."
+   ],
+   "run": "world-204",
+   "button": "Watch world 204"
+  },
+  {
+   "title": "The time the referee was broken",
+   "when": "The simulator itself, rounds 0 to 2.",
+   "text": [
+    "The founders and villains read the referee’s source code too. They found free money, negative payments that wiped out spending limits, captured councils that hid by dissolving themselves, debts that quietly vanished, and the same history coming out differently twice.",
+    "The vanishing debt had been hiding the first story in this book. Without the players’ bug reports, the Single Tax Republic would have looked safe."
+   ]
+  }
+ ],
+ "lessons": [
+  [
+   "Promises that shrink by rule",
+   "The repaired constitutions publish an order for cutting and restoring spending. The first draft that went broke had promises that were easier to raise than to cut."
+  ],
+  [
+   "Captured offices that are not worth having",
+   "Juries that dissolve, councils with narrow bounds, and changes that expire. Villains spent fortunes and held nothing."
+  ],
+  [
+   "Changes that must be won again",
+   "Many of the repaired texts let an amendment lapse unless people renew it. A bad idea could win once, and rarely twice."
+  ],
+  [
+   "Hope counts as infrastructure",
+   "Of the 73 times one of the seven fell in the finale, 66 were votes to rejoin the United States. Only 7 were bankruptcies."
+  ]
+ ],
+ "limits": [
+  [
+   "Not a forecast",
+   "This shows which rules break inside one model. It says nothing reliable about what the real Boulder should do."
+  ],
+  [
+   "The control had it rough",
+   "The old charter is a one-page sketch that nobody repaired, thrown into secession and invented disasters. The other seven had two rounds of repairs."
+  ],
+  [
+   "Persuasion may be too weak",
+   "Several villains complained that legal campaigning barely moves anything, and big policy changes shift wellbeing by only a point or two. Trust survival more than small score gaps."
+  ],
+  [
+   "The guesses were tested",
+   "Opinions and wellbeing weights are my estimates. Reshuffling them across 84 random worlds kept the same two on top, and under 2,000 random scoring rules one of those two always came first."
+  ],
+  [
+   "Same odds, different luck",
+   "Every constitution faced the same worlds and disaster rates, but not the same fires on the same days. That is why there are 144 centuries per constitution."
+  ],
+  [
+   "Nobody here is real",
+   "Residents are resampled from anonymized Census records, and every villain is invented."
+  ]
+ ],
+ "credits": "Buildings, roads and water: Overture Maps Foundation, © OpenStreetMap contributors. Terrain: Mapzen and AWS Terrain Tiles. People, homes and commutes: US Census Bureau (ACS 2020–2024, PUMS, LODES 2023)."
+}
