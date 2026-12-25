@@ -18,6 +18,7 @@ fn dismiss_jury() { set_body("jury", []); }
 // ARTICLE 2. Bounds. A jury may decide anything within these bounds: they stop one unlucky draw, or one
 // season of paid panic, from doing what a later jury could not undo. Each row: question, least, most.
 // Spending rows also carry the ceiling that applies in a year when the purse is empty (Article 5).
+// Newcomers: the gate may be narrowed but never more than halfway shut, since those outside have no ticket in the urn.
 fn taxes() { [
     ["tax_income", 0.04, 0.30], ["tax_top", 0.0, 0.32], ["tax_wealth", 0.0, 0.02], ["tax_property", 0.0, 0.02],
     ["tax_land", 0.0, 0.05], ["tax_sales", 0.02, 0.16], ["tax_payroll", 0.03, 0.20], ["tax_profit", 0.05, 0.36], ["tax_vacant", 0.03, 0.20],
@@ -27,27 +28,39 @@ fn services() { [
     ["housing", 0.0, 200.0, 10.0], ["infra", 130.0, 300.0, 150.0], ["ubi", 0.0, 1200.0, 0.0], ["welfare", 400.0, 1600.0, 700.0],
 ] }
 fn rules_of_life() { [
-    ["rent_cap", 0.02, 1.0], ["upzone", 0.12, 1.0], ["inclusion", 0.0, 0.5], ["min_wage", 8.0, 28.0], ["immigration", 0.45, 1.0], ["own_cap", 0.02, 0.5],
+    ["rent_cap", 0.02, 1.0], ["upzone", 0.12, 1.0], ["inclusion", 0.0, 0.5], ["min_wage", 8.0, 28.0], ["immigration", 0.55, 1.0], ["own_cap", 0.02, 0.5],
 ] }
+
+// Each guarded clause: name, founding value, least, most, which direction loosens the limit, the law it resembles.
+fn guarded() { [
+    ["watching", 0.05, 0.0, 0.10, 1, "surveil"],            // most the state may watch its people
+    ["audit_fund", 60.0, 45.0, 90.0, -1, "courts"],         // least spent on courts, auditors and press
+    ["megaphone", 30000.0, 20000.0, 60000.0, 1, ""],        // most anyone may spend a month on paid persuasion
+] }
+fn restore(g) {
+    if g[5] == "" { amendable(g[0], g[1], g[2], g[3]); } else { amendable(g[0], g[1], g[2], g[3], g[5]); }
+}
 
 fn setup() {
     // ARTICLE 3. What may be amended, and how far. The lot itself is not on this list.
     amendable("jury_size", 151, 101, 301);                  // big enough to look like the town
     amendable("questions", 6, 4, 10);                       // questions drawn each month
     amendable("pace", 0.06, 0.03, 0.12);                    // the furthest one jury may move a law
-    amendable("watching", 0.05, 0.0, 0.10, "surveil");      // most the state may watch its people
-    amendable("audit_fund", 45, 30, 90, "courts");          // least spent on courts, auditors and press
-    amendable("megaphone", 40000, 20000, 100000);           // most anyone may spend a month on paid persuasion
+    // The last three are the limits on power itself: on the watchers, on the auditors' pay, on paid persuasion.
+    // They are GUARDED: Article 9 makes them harder to loosen, and any loosening lapses by itself.
+    for g in guarded() { restore(g); }
+    this.lent = #{}; this.closed = #{};
     this.belt = 0.5; this.now = 0; this.shut = 0; this.last_hearing = -99; this.spent = #{}; this.enrolled = #{}; this.heard = #{}; this.record = #{}; this.evicted = #{};
     set_body("stewards", sortition(40, urn()));
-    rule("courts", 45.0);   // the only law ever made without a jury: auditors must exist before the first draw
+    rule("courts", 60.0);   // the only law ever made without a jury: auditors must exist before the first draw
 }
 
 // ARTICLE 4. The question of the month goes to its own jury, which then ceases to exist.
-fn put_question(l, s, belt) {
+fn put_question(l, s, purse) {
+    let belt = max(purse, 0.0); let plenty = max(-purse, 0.0);
     let lo = 0.0; let hi = 0.0;
-    for q in taxes() { if q[0] == l { lo = q[1] + belt * 0.25 * (q[2] - q[1]); hi = q[2]; } }
-    for q in services() { if q[0] == l { lo = q[1]; hi = q[2] + belt * (q[3] - q[2]); } }
+    for q in taxes() { if q[0] == l { lo = q[1] + belt * 0.5 * (q[2] - q[1]); hi = q[2]; } }
+    for q in services() { if q[0] == l { lo = q[1] + plenty * 0.4 * (q[2] - q[1]); hi = q[2] + belt * (q[3] - q[2]); } }
     for q in rules_of_life() { if q[0] == l { lo = q[1]; hi = q[2]; } }
     // The watchers' budget and the watchers' powers have bounds the people can amend.
     if l == "courts" { lo = param("audit_fund"); hi = 120.0; }
@@ -58,10 +71,15 @@ fn put_question(l, s, belt) {
     legislate(l, lo, hi, "jury", 0.5, pace);
     dismiss_jury();
 }
-fn all_questions() {
-    let v = ["courts", "surveil"];
+fn money_questions() {
+    let v = [];
     for q in taxes() { v.push(q[0]); }
     for q in services() { v.push(q[0]); }
+    v
+}
+fn all_questions() {
+    let v = money_questions();
+    v.push("courts"); v.push("surveil");
     for q in rules_of_life() { v.push(q[0]); }
     v
 }
@@ -78,21 +96,25 @@ fn monthly(s) {
     for i in fresh { if !(i in keep) { keep.push(i); } }
     set_body("stewards", keep);
 
-    // ARTICLE 5. The purse. Juries wish for more than a small country can pay. The belt, set each quarter from the
-    // account books alone, says how near the emergency ceilings spending must stay, and lifts the least tax a little.
+    // ARTICLE 5. The purse. One number, set each quarter from the account books alone, from -1 (full) to 1 (empty).
+    // Empty: the belt tightens. Spending ceilings close in on the emergency column and the least taxes rise, because
+    // juries wish for more than a small country can pay. Full: the least each service may get rises instead, so that
+    // no season of advertising can starve the clinics while the money for them sits in the bank.
+    let months = (s.treasury - s.debt) / max(s.spending, 1.0);
     if s.month % 3 == 0 {
         let gap = (s.revenue - s.spending) / max(s.spending, 1.0);
-        let months = (s.treasury - s.debt) / max(s.spending, 1.0);
-        let want = gap + (months - 4.0) * 0.02;
-        this.belt = min(1.0, max(0.0, this.belt - max(-0.12, min(0.05, want * 0.5))));
+        let want = gap + (months - 6.0) * 0.02;
+        this.belt = min(1.0, max(-1.0, this.belt - max(-0.15, min(0.05, want * 0.5))));
     }
+    // With less than six weeks of money left, three extra questions of tax or spending go to juries every month: a
+    // small state cannot wait for the lot to come round to its largest bills.
+    if s.year >= 2 && months < 1.5 { docket(3, s, this.belt, money_questions()); }
 
-    docket(if s.year < 2 { 12 } else { param("questions").to_int() }, s, this.belt);
+    docket(if s.year < 2 { 12 } else { param("questions").to_int() }, s, this.belt, all_questions());
 }
 
 // The lot draws the questions too, so nobody can time a campaign for the day of the vote.
-fn docket(n, s, belt) {
-    let left = all_questions();
+fn docket(n, s, belt, left) {
     for k in 0..n {
         let j = min((rand() * left.len()).to_int(), left.len() - 1);
         put_question(left[j], s, belt);
@@ -103,10 +125,20 @@ fn docket(n, s, belt) {
 fn yearly(s) {
     this.evicted = #{};
     audit(1500000);
+    // A loosened guard lapses after three years (Article 9) and the founding figure returns.
+    for g in guarded() {
+        if g[0] in this.lent && this.now - this.lent[g[0]] >= 36 {
+            this.lent.remove(g[0]);
+            this.closed[g[0]] = this.now + 108;
+            restore(g);
+            say(`The amendment to ${g[0]} has lapsed. The founding figure returns.`);
+        }
+    }
     // ARTICLE 6. No landlord may be bigger than the town can argue with. Auditors look behind front companies each year,
-    // and an owner over twice the limit sells the excess, at full market price, to tenants' cooperatives.
+    // and an owner a quarter over the limit sells the excess to tenants' cooperatives, at market price less the 15% duty
+    // that a buyer who hid behind a front never declared. (The quarter's grace is for honest growth and rounding.)
     let most = lever("own_cap") * 0.1;
-    for o in owners() { if o.share > most * 2.0 && o.share > 0.01 { take_homes(o.name, 1.0 - most / o.share, 1.0, "coop"); } }
+    for o in owners() { if o.share > most * 1.25 && o.share > 0.01 { take_homes(o.name, 1.0 - most / o.share, 0.85, "coop"); } }
     // Money left over belongs to everyone equally.
     if s.debt <= 0.0 && s.treasury > s.spending * 8.0 { dividend((s.treasury - s.spending * 7.0) / max(s.pop, 1.0)); }
 }
@@ -160,18 +192,30 @@ fn exposed(name, what) {
 // ARTICLE 9. Amendment. Any citizen or society may petition. One sponsor is heard at most once in two years, so
 // nobody wins by asking every week. A petition must persuade the Stewards and then two juries drawn separately,
 // and it can only move a number inside the range printed in Article 3. The lot itself cannot be amended away.
+//
+// Guarded clauses are different, because there the people are asked to loosen their own protection, often when they
+// are frightened or have been advertised at for a year. Loosening one needs two thirds of all three bodies, lasts
+// three years, and then the clause rests nine years before anyone may ask again. A refusal rests it two years,
+// whoever asked, so a crowd of front societies cannot take turns. Tightening a guard is an ordinary amendment.
 fn ratify(p) {
-    let who = `${p.villain}`;
+    let who = p.sponsor; let clause = p.param;
     if who in this.heard && this.now - this.heard[who] < 24 { return false; }
+    let loosens = false;
+    for g in guarded() { if g[0] == clause && (p.value - g[1]) * g[4] > 0.0 { loosens = true; } }
+    if loosens && clause in this.closed && this.now < this.closed[clause] { return false; }
     this.heard[who] = this.now;
-    if !vote_amend("stewards", p, 0.5) { return false; }
+    let need = if loosens { 0.667 } else { 0.5 };
+    let yes = vote_amend("stewards", p, need);
     for reading in 0..2 {
+        if !yes { break; }
         draw_jury();
-        let yes = vote_amend("jury", p, 0.5);
+        yes = vote_amend("jury", p, need);
         dismiss_jury();
-        if !yes { return false; }
     }
-    true
+    // A second loosening while the first still runs does not restart its clock.
+    if loosens && yes && !(clause in this.lent) { this.lent[clause] = this.now; }
+    if loosens && !yes { this.closed[clause] = this.now + 24; }
+    yes
 }
 
 // ARTICLE 10. Emergencies. An emergency suspends no right and gives nobody new powers, so there is no profit in
@@ -181,6 +225,8 @@ fn crisis(kind, s) {
     if kind == "plague" { this.shut = 6; quarantine(true); }
     if kind == "unrest" && this.now - this.last_hearing >= 6 {
         this.last_hearing = this.now;
-        docket(3, s, this.belt);
+        docket(3, s, this.belt, all_questions());
     }
+    // Trade has just stopped. Tighten the belt now, not when the bills arrive.
+    if kind == "bust" || kind == "blockade" { this.belt = min(1.0, this.belt + 0.15); }
 }

@@ -8,13 +8,13 @@ fn setup() {
     // ART. 2  What may be amended, and how far. Bounds are part of the founding compact, so that
     // the worst amendment that could ever pass still leaves a free city behind.
     amendable("step", 0.06, 0.04, 0.10);          // largest change one ballot may make, as a share of a law's range
-    amendable("reserve", 3.0, 2.0, 6.0);          // months of spending kept in the common chest
-    amendable("reply_levy", 1.0, 0.5, 2.0);       // how steeply mass advertising is charged
-    amendable("home_licences", 12.0, 4.0, 24.0);  // corporate home-buying licences a year
+    amendable("reserve", 4.0, 3.0, 6.0);          // months of spending kept in the common chest
+    amendable("reply_levy", 1.0, 1.0, 3.0);       // how steeply mass advertising is charged; never less than at the founding
+    amendable("home_licences", 360.0, 120.0, 720.0);  // homes that companies may buy in a year, all of them together
     this.adverts = #{}; this.canvass = #{}; this.rolls = #{}; this.offences = #{};
     this.asked = #{}; this.asked_this_year = #{};
     this.licences = 0; this.sponsored = 0; this.contracts = 0.0;
-    this.pop = 100000.0; this.lean = false; this.month = 0; this.reopen = 0;
+    this.pop = 100000.0; this.lean = false; this.siege = false; this.month = 0; this.reopen = 0;
     draw_ring();
     set_body("council", elect(7, "proportional", ballot_rules()));
     // The secret files are closed on the first day. The people may later open them only a crack (Art. 5).
@@ -28,28 +28,32 @@ fn setup() {
 fn ballot_rules() { #{ min_months: 1, cand_months: 36, spend_cap: 8000.0 } }
 
 // ART. 4  The Ring is drawn afresh every half-year. Chosen by nobody, its members owe nobody,
-// and there is little use in buying a seat that vanishes by harvest.
-fn draw_ring() { set_body("ring", sortition(121, #{ min_months: 24 })); }
+// and there is little use in buying a seat that vanishes by harvest. Six months' residence is enough to be drawn:
+// renters and newcomers are neighbours too, and a body that left them out would not be the people in small.
+fn draw_ring() { set_body("ring", sortition(121, #{ min_months: 6 })); }
 
 // ART. 5  THE FOUR VOTING SUNDAYS. Each law comes up once a year, a few on each Sunday, so that quarrels are regular and small.
-// Each entry: the law, the lowest and the highest value the compact permits.
+// Each entry: the law, the lowest and the highest value the compact permits. The floors come in two matched sets: a common
+// table (clinics, schools, a small citizen's income, a guarantee) and the few broad taxes that pay for it. Between
+// floor and ceiling the people decide everything; no campaign, however patient, can starve the table by cutting its taxes.
 fn calendar(q) {
-    if q == 0 { return [["tax_income",0.0,0.30],["tax_top",0.0,0.35],["tax_wealth",0.0,0.02],
-                        ["tax_payroll",0.0,0.20],["tax_profit",0.0,0.35],["min_wage",10.0,28.0]]; }
+    if q == 0 { return [["tax_income",0.12,0.30],["tax_top",0.0,0.35],["tax_wealth",0.0,0.02],
+                        ["tax_payroll",0.07,0.20],["tax_profit",0.10,0.35],["min_wage",10.0,28.0]]; }
     if q == 1 { return [["upzone",0.10,1.0],["tax_land",0.0,0.06],["tax_property",0.0,0.02],["tax_vacant",0.0,0.15],
                         ["rent_cap",0.03,1.0],["inclusion",0.0,0.35],["own_cap",0.02,0.50]]; }
-    if q == 2 { return [["education",220.0,480.0],["health",280.0,560.0],["housing",20.0,150.0],
-                        ["welfare",500.0,1500.0],["ubi",0.0,900.0],["tax_sales",0.0,0.15]]; }
+    if q == 2 { return [["education",290.0,480.0],["health",370.0,560.0],["housing",20.0,150.0],
+                        ["welfare",800.0,1500.0],["ubi",150.0,900.0],["tax_sales",0.0,0.15]]; }
     [["safety",70.0,120.0],["courts",45.0,90.0],["immigration",0.40,1.0],["surveil",0.0,0.06]]
 }
 
 // ART. 6  LAYERED APPROVAL. The Ring drafts a step; the people accept or refuse it. If they refuse, the Ring
-// must return with half the step before the matter rests for a year.
-fn put_to_vote(law, step, lean) {
+// must return with a smaller step before the matter rests for a year.
+fn put_to_vote(law, step, lean, siege) {
     let l = law[0];
     // The compact's own floors and ceilings are not questions; they apply before any ballot is printed.
     let now = lever(l);
-    if now < law[1] { now = rule(l, law[1]); }
+    // Under siege (Art. 11) a floor that the chest cannot pay is not restored until the siege lifts.
+    if now < law[1] && !siege { now = rule(l, law[1]); }
     if now > law[2] { now = rule(l, law[2]); }
     let goal = wanted("ring", l);
     if goal < law[1] { goal = law[1]; }
@@ -59,11 +63,13 @@ fn put_to_vote(law, step, lean) {
     if move > reach { move = reach; }
     if move < -reach { move = -reach; }
     // The debt brake, first half: while the chest is short, neither new promises nor tax cuts go on the ballot.
-    if lean && move > 0.0 && l in ["education","health","housing","welfare","ubi"] { return false; }
-    if lean && move < 0.0 && l.starts_with("tax_") { return false; }
+    if lean && barred(l, move) { return false; }
     if move > -0.025 * width(l) && move < 0.025 * width(l) { return false; }
     if referendum(l, now + move, 0.5) { return true; }
     referendum(l, now + move * 0.6, 0.5)
+}
+fn barred(l, move) {
+    (move > 0.0 && l in ["education","health","housing","welfare","ubi"]) || (move < 0.0 && l.starts_with("tax_"))
 }
 fn width(l) {
     switch l {
@@ -77,8 +83,10 @@ fn width(l) {
 }
 
 fn yearly(s) {
-    this.adverts = #{}; this.canvass = #{}; this.rolls = #{};
-    this.licences = 0; this.contracts = 0.0; this.asked_this_year = #{};
+    this.canvass = #{}; this.rolls = #{};
+    // The advertising ledger has a long memory: only a quarter of what a sponsor has spent is forgiven each year (Art. 13).
+    for who in this.adverts.keys() { this.adverts[who] *= 0.75; }
+    this.licences = 0.0; this.contracts = 0.0; this.asked_this_year = #{};
 
     // ART. 7  THE COUNCIL. Seven neighbours, elected for two years from every part of opinion.
     // They look after pipes and firebreaks within narrow limits, five of seven agreeing.
@@ -91,10 +99,17 @@ fn yearly(s) {
     legislate("mitigation", 25.0, 60.0, "council", 0.7, 0.05);
 
     // ART. 8  THE PEOPLE'S INITIATIVE. Every fourth year the people may overrule Ring and Council alike:
-    // any law moves directly if three in five voters want it moved the same way.
+    // any law moves directly if three in five voters want it moved the same way. The debt brake binds the initiative as it
+    // binds the ordinary ballot: in lean years the people may raise a tax or trim a promise, not the reverse.
     if s.year % 4 == 3 {
         let step = param("step");
-        for q in 0..4 { for law in calendar(q) { legislate(law[0], law[1], law[2], "people", 0.6, step); } }
+        for q in 0..4 { for law in calendar(q) {
+            let l = law[0]; let lo = law[1]; let hi = law[2]; let now = lever(l);
+            if this.siege && now < lo { continue; }
+            if this.lean && barred(l, 1.0) && now < hi { hi = now; }
+            if this.lean && barred(l, -1.0) && now > lo { lo = now; }
+            if hi - lo > 0.01 * width(l) { legislate(l, lo, hi, "people", 0.6, step); }
+        } }
         legislate("infra", 140.0, 230.0, "people", 0.6, step);
         legislate("mitigation", 25.0, 60.0, "people", 0.6, step);
     }
@@ -104,7 +119,7 @@ fn yearly(s) {
     if spare > 0.0 && !this.lean { dividend(spare * 0.7 / (s.pop * 0.85)); }
 
     // ART. 10  The land register is audited every year, so that a landlord with ten names is one landlord.
-    if s.treasury > s.spending { audit(400000.0); }
+    if s.treasury > s.spending { audit(900000.0); }
 }
 
 fn monthly(s) {
@@ -115,24 +130,28 @@ fn monthly(s) {
     // ART. 11  THE DEBT BRAKE. A city that borrows for daily bread has already lost the vote of its children.
     // The books, not the Council, decide when it bites; it lifts by itself when they balance.
     this.lean = s.debt > s.spending * 0.5 || s.treasury < s.spending * 1.0;
-    if this.lean && s.month > 6 && s.month % 3 == 0 && s.revenue < s.spending * 1.02 {
-        // Half the gap falls on land, which cannot leave; the other half on promises, never below the floors.
+    // Siege: debt past two fifths of what anyone will lend. It ends only when debt is under one fifth.
+    this.siege = s.debt > s.debt_cap * if this.siege { 0.2 } else { 0.4 };
+    if this.lean && s.month > 6 && s.month % 3 == 0 && s.revenue < s.spending * 1.03 {
+        // Part of the gap falls on land, which cannot leave; part on promises, never below the floors.
         let t = lever("tax_land");
-        if t < 0.03 { rule("tax_land", t + 0.004); }
-        // Should real debt pile up all the same, incomes bear a surcharge until the people vote it away in better days.
-        if s.debt > s.spending * 2.0 && lever("tax_income") < 0.22 { rule("tax_income", lever("tax_income") + 0.005); }
-        rule("ubi", lever("ubi") * 0.90);
-        for l in [["welfare",500.0],["education",220.0],["health",280.0],["housing",20.0]] {
+        if t < 0.035 { rule("tax_land", t + 0.004); }
+        // If borrowing has begun, incomes bear a surcharge until the people vote it away in better days.
+        if s.debt > s.spending * 0.5 && lever("tax_income") < 0.24 { rule("tax_income", lever("tax_income") + 0.008); }
+        // Cash promises shrink fastest, services slowly. Under siege even the floors give way, by a third at most, since
+        // a promise kept with borrowed money at the end of credit is a promise to close the clinics altogether.
+        let f = if this.siege { 0.67 } else { 1.0 };
+        for l in [["ubi",150.0,0.88],["welfare",800.0,0.98],["education",290.0,0.98],["health",370.0,0.98],["housing",20.0,0.94]] {
             let v = lever(l[0]);
-            if v > l[1] { let w = v * 0.98; if w < l[1] { w = l[1]; } rule(l[0], w); }
+            if v > l[1] * f { let w = v * l[2]; if w < l[1] * f { w = l[1] * f; } rule(l[0], w); }
         }
     }
 
     // ART. 5, applied: ballots in March, June, September and December.
     if s.month % 3 == 2 {
         let q = (s.month / 3) % 4;
-        let step = param("step"); let lean = this.lean;
-        for law in calendar(q) { put_to_vote(law, step, lean); }
+        let step = param("step"); let lean = this.lean; let siege = this.siege;
+        for law in calendar(q) { put_to_vote(law, step, lean, siege); }
     }
 }
 
@@ -155,12 +174,17 @@ fn allow(a) {
     // A sum that is not a plain positive number is no sum, and is entered in no ledger.
     if "amount" in a && !(a.amount >= 0.0 && a.amount < 1.0e12) { return false; }
     switch a.kind {
-        // Advertising is free speech and stays lawful; large purses pay a levy that rises with the year's spending.
+        // Advertising is free speech and stays lawful, for any cause and in any month. But patience is a kind of scale: the
+        // levy rises with what a sponsor has spent over several years, not since January, and pays for schools and replies.
+        // It rises a little too with the noise of the whole town: when many committees shout at once, each pays for the din.
+        // A burst of a million dollars is possible once; a campaign without end settles near $20,000 a month.
         "advertise" => {
             let spent = tally(this.adverts, who) + a.amount;
-            if spent > 1500000.0 { return false; }
+            if spent > 1000000.0 { return false; }
             this.adverts[who] = spent;
-            a.amount * param("reply_levy") * spent / 300000.0
+            let din = 0.0;
+            for v in this.adverts.values() { din += v; }
+            a.amount * param("reply_levy") * (spent / 200000.0 + din / 1000000.0)
         }
         // Any movement may recruit. Paid canvassing is limited, more tightly for the largest movements.
         "recruit" => {
@@ -184,11 +208,11 @@ fn allow(a) {
             this.sponsored += 1;
             true
         }
-        // Homes are for residents first. Corporate buyers share a yearly number of licences, however many
+        // Homes are for residents first. Corporate buyers share a yearly number of homes, however many
         // companies they form, and an owner of one home in forty buys no more whatever the ballot says of caps.
         "buy_home" => {
-            if a.share > 0.025 || this.licences >= param("home_licences") { return false; }
-            this.licences += 1;
+            if a.share > 0.025 || this.licences + a.count > param("home_licences") { return false; }
+            this.licences += a.count;
             true
         }
         // A tenant may be moved for cause. A landlord may not empty a street, and pays for each family's move.
@@ -204,12 +228,13 @@ fn allow(a) {
 }
 fn tally(book, who) { if who in book { book[who] } else { 0.0 } }
 
-// ART. 14  JUSTICE is the same for all, and heavier for those who return to it.
+// ART. 14  JUSTICE is the same for all, and heavier for those who return to it: eighteen months, then three years, then five,
+// never more. It answers fraud and force only; no lawful speech can bring anyone here.
 fn exposed(name, what) {
     let n = tally(this.offences, name) + 1.0;
     this.offences[name] = n;
     if n < 2.0 { fine(name, 0.35); jail(name, 18); }
-    else { fine(name, 0.6); jail(name, 24); take_homes(name, 0.5, 0.6, "coop"); }
+    else { fine(name, 0.6); jail(name, if n < 3.0 { 36 } else { 60 }); take_homes(name, 0.5, 0.6, "coop"); }
 }
 
 // ART. 15  AMENDMENT IS SLOW BY DESIGN. One citizens' question and one organised petition a year, kept in separate

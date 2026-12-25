@@ -3,6 +3,10 @@
 //
 // PREAMBLE. We expect to be corrupted. This charter does not ask for good rulers; it asks
 // that bad ones be numerous, brief, watched, and set against one another.
+//
+// RECONVENED. The first attacks taught us four things: a faction could petition to loosen the very clause that
+// restrained it; one passing mood was enough to change the charter for good; a habitual offender was always
+// back in two years; and in a debt crisis the January floors undid the thrift of the months before.
 
 // ARTICLE I. LIMITS. Each power is granted between a floor and a ceiling that no chamber can cross.
 // Land bears a small tax that no lobby can repeal, because everyone can see it and no one can move it.
@@ -15,17 +19,32 @@ fn powers() { [
     ["health", 450.0, 650.0, 0.12], ["housing", 0.0, 200.0, 0.12], ["infra", 120.0, 300.0, 0.12],
     ["courts", 70.0, 150.0, 0.5], ["welfare", 600.0, 1800.0, 0.12], ["ubi", 0.0, 1200.0, 0.12],
     ["rent_cap", 0.03, 0.5, 0.25], ["upzone", 0.2, 0.8, 0.12], ["inclusion", 0.0, 0.5, 0.12],
-    ["min_wage", 10.0, 25.0, 0.12], ["immigration", 0.4, 1.0, 0.12], ["own_cap", 0.03, 0.25, 0.75], ["surveil", 0.0, 0.05, 0.5]
+    ["min_wage", 10.0, 25.0, 0.12], ["immigration", 0.5, 1.0, 0.12], ["own_cap", 0.03, 0.25, 0.75]
 ] }
 
+// The clauses that may be amended: [clause, founding text, floor, ceiling, power it resembles].
+// The clauses that restrain factions and landlords may be tightened by amendment but never loosened past the
+// founding text, because those they restrain would be the first to ask.
+fn clauses() { [
+    ["privacy_ceiling", 0.0, 0.0, 0.0, "surveil"],      // NO GENERAL WARRANTS: printed here so all may read it, with no room to move
+    ["court_floor", 80.0, 70.0, 110.0, "courts"],       // the least the watchmen may be paid
+    ["landlord_ceiling", 0.15, 0.05, 0.15, "own_cap"],  // the most of the city one owner may hold (0.15 = 1.5% of homes)
+    ["upzone_floor", 0.35, 0.25, 0.50, "upzone"],       // the least room left for newcomers' homes
+    ["donation_cap", 2000.0, 100.0, 2000.0, ""],        // the most a patron may give one candidate
+    ["campaign_cap", 25000.0, 10000.0, 25000.0, ""]     // the most a patron may spend on persuasion in a month
+] }
+fn write_clause(name, value) {
+    for c in clauses() { if c[0] == name {
+        if c[4] == "" { amendable(name, value, c[2], c[3]); } else { amendable(name, value, c[2], c[3], c[4]); }
+    } }
+}
+
 fn setup() {
-    amendable("privacy_ceiling", 0.0, 0.0, 0.03, "surveil");     // no general warrants; amendment may loosen this only a hair
-    amendable("court_floor", 80.0, 70.0, 110.0, "courts");       // the least the watchmen may be paid
-    amendable("landlord_ceiling", 0.15, 0.05, 0.30, "own_cap");  // the most of the city one owner may hold
-    amendable("upzone_floor", 0.35, 0.15, 0.50, "upzone");       // the least room left for newcomers' homes
-    amendable("donation_cap", 2000.0, 100.0, 5000.0);
-    amendable("campaign_cap", 25000.0, 10000.0, 50000.0);        // monthly, per patron
-    this.used = #{}; this.month = 0; this.sponsored = 0; this.strikes = #{}; this.barred = #{}; this.tried = #{};
+    for c in clauses() { write_clause(c[0], c[1]); }
+    rule("surveil", param("privacy_ceiling"));   // a right, not a power: no chamber, ballot or amendment reaches it
+    this.used = #{}; this.month = 0; this.sponsored = 0; this.patrons = #{};
+    this.strikes = #{}; this.last_crime = #{}; this.barred = #{}; this.tried = #{};
+    this.pending = #{}; this.adopted = #{};
     this.founding = #{};
     for o in owners() { this.founding[o.name] = true; }
     this.plague_until = -1;
@@ -48,22 +67,23 @@ fn yearly(s) {
             set_body("house", elect(45, "proportional", #{ min_months: 1, spend_cap: 15000.0 }));
             this.classes[(s.year / 2) % 3] = elect(11, "approval", #{ min_months: 1, min_age: 25, spend_cap: 15000.0 });
             seat_senate(this.classes);
-            this.sponsored = 0;
+            this.sponsored = 0; this.patrons = #{};
         }
         set_body("lots", sortition(60, #{ min_months: 1 }));
         set_body("tribunal", sortition(15, #{ min_months: 1, min_age: 30 }));
+        if s.year % 2 == 0 { this.second_reading(s.month); }
     }
 
     // ARTICLE III. CONCURRENCE. The chambers move a law only as far as the most reluctant of them will
     // go. If they pull in different directions, nothing happens.
     // ARTICLE IV. SUNSET. The chambers' hold on every power lapses once in eight years, on a fixed calendar,
     // and the people set it themselves by ballot, whatever the chambers think.
-    // In lean years nobody may cut a tax or add to spending, by any route.
+    // In lean years nobody may cut a tax or add to spending, by any route. While the city is in debt that binds
+    // the floors of Article I too: a promise the city cannot pay for must not undo the trimming of Article VI.
     let tight = lean(s);
     let n = 0;
     for p in powers() {
         let l = p[0]; let lo = p[1]; let hi = p[2]; let pace = p[3]; n += 1;
-        if l == "surveil" { hi = param("privacy_ceiling"); }
         if l == "courts" { lo = param("court_floor"); }
         if l == "own_cap" { hi = param("landlord_ceiling"); }
         if l == "upzone" { lo = param("upzone_floor"); }
@@ -71,6 +91,7 @@ fn yearly(s) {
         if l == "ubi" { hi = min(hi, bread(s)); }
         let now = lever(l);
         if tight && l.starts_with("tax_") { lo = max(lo, now); }
+        if s.debt > 1.0 && l in outlays() { lo = min(lo, now); }
         if tight && l in outlays() { hi = max(lo, min(hi, now)); }
         if now < lo || now > hi { legislate(l, lo, hi, "lots", 0.5, pace); }
         else if (s.year + n) % 8 == 0 { legislate(l, lo, hi, "people", 0.5, pace); }
@@ -84,11 +105,11 @@ fn yearly(s) {
 fn outlays() { ["safety", "mitigation", "education", "health", "housing", "infra", "welfare", "ubi"] }
 fn min(a, b) { if a < b { a } else { b } }
 fn max(a, b) { if a > b { a } else { b } }
-// The city is lean while it owes anything or holds less than six weeks' spending.
-fn lean(s) { s.month > 0 && (s.debt > 1.0 || s.treasury < s.spending * 1.5) }
+// The city is lean while it owes anything or holds less than two months' spending.
+fn lean(s) { s.month > 0 && (s.debt > 1.0 || s.treasury < s.spending * 2.0) }
 fn bread(s) {
     if s.year < 3 || lean(s) { return 0.0; }
-    max(0.0, lever("ubi") + ((s.revenue - s.spending * 1.03) + (s.treasury - s.spending * 2.0) / 30.0) / s.pop)
+    max(0.0, lever("ubi") + ((s.revenue - s.spending * 1.03) + (s.treasury - s.spending * 3.0) / 30.0) / s.pop)
 }
 
 fn monthly(s) {
@@ -115,13 +136,15 @@ fn monthly(s) {
     }
 
     // ARTICLE VI. THE PURSE. No generation may bill the next. While the city is lean a levy climbs by
-    // arithmetic, half on income and half on land, which cannot flee or hide; if real debt still mounts,
-    // every service is trimmed alike. No official can start it, stop it, or choose who pays.
+    // arithmetic, half on income and half on land, which cannot flee or hide. The universal
+    // cheque shrinks at the same time; if real debt still mounts, every service is trimmed alike.
+    // No official can start it, stop it, or choose who pays.
     if lean(s) && s.revenue < s.spending * 1.03 {
         rule("tax_income", min(0.30, lever("tax_income") + 0.001));
         rule("tax_land", min(0.05, lever("tax_land") + 0.0005));
+        if lever("ubi") > 0.0 { rule("ubi", if lever("ubi") < 5.0 { 0.0 } else { lever("ubi") * 0.92 }); }
         if s.debt > s.debt_cap * 0.05 {
-            for l in ["education", "health", "infra", "welfare", "housing", "ubi"] { rule(l, lever(l) * 0.99); }
+            for l in ["education", "health", "infra", "welfare", "housing"] { rule(l, lever(l) * 0.99); }
         }
     }
     // A full treasury is bait. Above a prudent reserve it goes back to everyone equally.
@@ -134,6 +157,7 @@ fn monthly(s) {
 fn crisis(kind, s) { if kind == "plague" { quarantine(true); this.plague_until = s.month + 6; } }
 
 // ARTICLE VIII. FACTION. Anyone may speak, organise, buy and give; no one may do it by the truckload.
+// Advertising and recruiting are one trade, persuasion, and draw on one monthly allowance per patron.
 fn meter(m, key, amount, cap) {
     let old = if key in m { m[key] } else { 0.0 };
     old + amount <= cap
@@ -144,18 +168,23 @@ fn allow(a) {
     let cap = 0.0;
     switch a.kind {
         "donate" => {
-            // Private patrons together may sponsor at most a third of one House.
-            if a.amount > param("donation_cap") || this.sponsored >= 15 { return false; }
-            this.sponsored += 1; return true;
+            // One patron may sponsor three candidates in a House, and all patrons together at most a third of it.
+            let mine = if a.actor in this.patrons { this.patrons[a.actor] } else { 0 };
+            if a.amount > param("donation_cap") || mine >= 3 || this.sponsored >= 15 { return false; }
+            this.patrons[a.actor] = mine + 1; this.sponsored += 1; return true;
         }
-        "advertise" => { amt = a.amount; cap = param("campaign_cap"); }
-        "recruit" => { amt = a.amount; cap = param("campaign_cap"); }
+        "advertise" | "recruit" => { q = "persuade|" + a.actor; amt = a.amount; cap = param("campaign_cap"); }
         "register_voters" => { q = "register"; amt = a.amount; cap = 200.0; }
         "contract" => { q = "contract"; amt = a.amount; cap = 100000.0; }
         "evict" => { amt = a.share; cap = 0.01; }
         "buy_home" => {
             if a.actor in this.strikes || a.actor in this.barred { return false; }
-            return a.share < param("landlord_ceiling") * 0.1;
+            // Every home this act stands for is counted, and the more of the city a buyer already
+            // holds the more duty is due: nothing for a small owner, a twelfth of the price near the ceiling.
+            let most = param("landlord_ceiling") * 0.1;
+            let holding = a.share * (1.0 + a.count / max(1.0, a.units));
+            if holding > most { return false; }
+            return a.amount * 0.10 * max(0.0, holding / most - 0.2);
         }
     }
     if !meter(this.used, q, amt, cap) { return false; }
@@ -164,21 +193,41 @@ fn allow(a) {
     true
 }
 
-// ARTICLE IX. PENALTIES are fixed in advance and climb with repetition: two fifths of the fortune,
-// then seven tenths, and two years out of public life each time. No official can soften or sharpen them.
+// ARTICLE IX. PENALTIES are fixed in advance and climb with repetition: two fifths of the fortune and two
+// years out of public life, then seven tenths and five years, then nine tenths and ten years. Twenty years without
+// an offence wipes the slate clean. No official can soften or sharpen them.
 fn exposed(name, what) {
-    let k = 1 + if name in this.strikes { this.strikes[name] } else { 0 };
-    this.strikes[name] = k;
-    fine(name, if k == 1 { 0.4 } else { 0.7 });
-    jail(name, 24);
+    let clean = name in this.last_crime && this.month - this.last_crime[name] > 240;
+    let k = 1 + if name in this.strikes && !clean { this.strikes[name] } else { 0 };
+    this.strikes[name] = k; this.last_crime[name] = this.month;
+    fine(name, if k == 1 { 0.4 } else if k == 2 { 0.7 } else { 0.9 });
+    jail(name, if k == 1 { 24 } else if k == 2 { 60 } else { 120 });
 }
 
 // ARTICLE X. AMENDMENT. Three fifths of each chamber, a majority of the tribunal, and a majority of the
-// people must agree. The outer limits written beside each clause above are beyond anyone's reach.
+// people must agree, and agree twice: once when the change is proposed, and again after the next House is
+// elected and new lots are drawn. The outer limits written beside each clause above are beyond anyone's reach.
+fn concur(p) {
+    vote_amend("house", p, 0.6) && vote_amend("senate", p, 0.6) && vote_amend("lots", p, 0.6)
+        && vote_amend("tribunal", p, 0.5) && vote_amend("people", p, 0.5)
+}
+// The first reading never changes the charter; it only sends the text on to the next House.
 fn ratify(p) {
     // One vote per clause per year: a bad idea may not be put again every month until people tire.
     if p.param in this.tried && this.month - this.tried[p.param] < 12 { return false; }
     this.tried[p.param] = this.month;
-    vote_amend("house", p, 0.6) && vote_amend("senate", p, 0.6) && vote_amend("lots", p, 0.6)
-        && vote_amend("tribunal", p, 0.5) && vote_amend("people", p, 0.5)
+    if !(p.param in this.pending) && concur(p) { this.pending[p.param] = p; }
+    false
+}
+// The second reading adopts it. SUNSET binds amendments as it binds laws: after twelve years the founding text
+// returns, unless the living have argued for the change all over again.
+fn second_reading(month) {
+    for c in clauses() {
+        let name = c[0];
+        if name in this.adopted && month - this.adopted[name] >= 144 { write_clause(name, c[1]); this.adopted.remove(name); }
+        if name in this.pending {
+            let p = this.pending[name]; this.pending.remove(name);
+            if concur(p) { write_clause(name, p.value); this.adopted[name] = month; say("Amendment adopted on second reading: " + name + " is now " + p.value); }
+        }
+    }
 }

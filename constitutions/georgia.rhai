@@ -3,32 +3,47 @@
 
 // PREAMBLE. No one made the land. What a person makes is theirs; what the whole
 // town makes, the worth of a place in it, belongs to all alike.
+// Second convention: a promise the fund cannot keep is no gift. The land still pays first and the
+// people are still paid first, but the books must now balance in bad years as well as good ones.
 
 fn setup() {
-    // ARTICLE I. What may be amended, and how far. The levy may be argued over but never
-    // abolished; the freedom to build may be trimmed but never taken away.
-    amendable("land_levy",      0.10, 0.08, 0.10, "tax_land");
-    amendable("right_to_build", 0.60, 0.50, 1.00, "upzone");
-    amendable("peoples_share",  0.35, 0.20, 0.60, "ubi");
-    amendable("work_tax_limit", 0.10, 0.05, 0.14, "tax_income");
-    amendable("holding_limit",  0.05, 0.02, 0.15, "own_cap");
-    amendable("watching_limit", 0.02, 0.00, 0.10, "surveil");
-    amendable("reserve_months", 2.5,  1.0,  4.0);
-
+    // ARTICLE I. What may be amended, and how far. The levy may be argued over but never abolished;
+    // the freedom to build may be trimmed but never taken away. The ranges are narrow enough that
+    // the worst permitted combination can still pay its bills.
+    this.charter = #{
+        land_levy:      [0.10, 0.09, 0.10, "tax_land"],
+        right_to_build: [0.60, 0.50, 1.00, "upzone"],
+        peoples_share:  [0.35, 0.25, 0.45, "ubi"],
+        work_tax_limit: [0.10, 0.08, 0.14, "tax_income"],
+        holding_limit:  [0.05, 0.02, 0.10, "own_cap"],
+        watching_limit: [0.02, 0.00, 0.04, "surveil"],
+        reserve_months: [2.5,  2.0,  4.0,  ""]
+    };
     this.month = 0;
-    this.spans = #{ land_levy: 0.02, right_to_build: 0.5, peoples_share: 0.4, work_tax_limit: 0.09, holding_limit: 0.13, watching_limit: 0.10, reserve_months: 3.0 };
-    this.docket = #{};      // when each article was last put to a vote
-    this.purse = #{};       // what each actor has spent on persuasion this year
+    this.docket = #{};      // when each article may next be put to a vote
+    this.passed = #{};      // when each article was last amended
+    this.next_vote = 0;     // the month from which any amendment at all may be heard
+    this.sound = true;      // are the books in order?
+    this.purse = #{};       // what each actor has lately spent on persuasion
     this.rolls = #{};       // names each actor has enrolled this year
     this.contracts = #{};   // what each supplier has been paid this year
     this.offences = #{};    // convictions, by name
+    for a in this.charter.keys() { this.restore(a); }
 
     // The republic opens by moving from taxes on work to the levy on land in one stroke,
     // while federal money still softens the change.
     rule("ubi", 100.0);
     this.dividend = 100.0;
-    this.belt = 1.0;
+    this.strain = 0.0;      // how hard the times are: 0 easy, 3 ruinous (Article VIII)
+    this.income = 0.0;      // smoothed monthly revenue
+    this.strained = false;
     this.convene();
+}
+
+// Put an article back to its founding text.
+fn restore(a) {
+    let c = this.charter[a];
+    if c[3] == "" { amendable(a, c[0], c[1], c[2]); } else { amendable(a, c[0], c[1], c[2], c[3]); }
 }
 
 // ARTICLE II. The Commons Jury. 151 residents drawn by lot write the year's budget and
@@ -41,20 +56,22 @@ fn convene() {
     rule("tax_land", param("land_levy"));
     rule("own_cap", param("holding_limit"));   // no one may corner the ground others need
     rule("tax_property", 0.0);                 // a roof is work, and work is not punished
-    rule("surveil", param("watching_limit"));  // a free people are not watched
 
     draw();
     let j = "commons_jury";
     // The jury starts from what the last jury voted, not from what hard times left of it.
     if this.voted != () { for l in this.voted.keys() { rule(l, this.voted[l]); } }
+    // A free people are barely watched: the jury may choose less than the limit, never more.
+    legislate("surveil", 0.0, param("watching_limit"), j, 0.5);
 
-    // ARTICLE IV. Work and trade pay little. A jury may lower these but not pass the limits.
+    // ARTICLE IV. Work and trade pay little: no more than the limit, and no less than half of it,
+    // so that no campaign can talk a jury into living on nothing.
     let w = param("work_tax_limit");
-    legislate("tax_income",  0.0, w,       j, 0.5);
-    legislate("tax_top",     0.0, w,       j, 0.5);
-    legislate("tax_payroll", 0.0, w * 0.75, j, 0.5);
-    legislate("tax_sales",   0.0, w * 0.5, j, 0.5);
-    legislate("tax_profit",  0.0, w * 2.0, j, 0.5);
+    legislate("tax_income",  w * 0.5,   w,        j, 0.5);
+    legislate("tax_top",     w * 0.5,   w,        j, 0.5);
+    legislate("tax_payroll", w * 0.375, w * 0.75, j, 0.5);
+    legislate("tax_sales",   w * 0.25,  w * 0.5,  j, 0.5);
+    legislate("tax_profit",  w,         w * 2.0,  j, 0.5);
     legislate("tax_wealth",  0.0, 0.0,     j, 0.5);
     // A home kept empty is land kept idle.
     legislate("tax_vacant",  0.20, 0.25,   j, 0.5);
@@ -71,7 +88,8 @@ fn convene() {
     legislate("min_wage",    12.0,  19.0, j, 0.5);
     legislate("inclusion",    0.0,  0.10, j, 0.5);
     discharge();
-    this.voted = #{ health: lever("health"), education: lever("education"), infra: lever("infra"), housing: lever("housing") };
+    this.voted = #{};
+    for l in ["health", "education", "infra", "housing", "tax_income", "tax_top", "tax_payroll", "tax_profit"] { this.voted[l] = lever(l); }
 
     // ARTICLE VI. Questions that touch every doorstep go to every citizen, once a year.
     legislate("upzone", param("right_to_build"), 1.0, "people", 0.5);
@@ -80,47 +98,88 @@ fn convene() {
 }
 
 fn yearly(s) {
-    this.purse = #{};
     this.rolls = #{};
     this.contracts = #{};
-    if s.year > 0 { this.convene(); }
+    // Every amendment lapses after ten years unless it is won again (Article XII).
+    for a in this.passed.keys() {
+        if this.passed[a] >= 0 && s.month - this.passed[a] >= 120 { this.restore(a); this.passed[a] = -1; }
+    }
+    if s.year > 0 { this.convene(); this.tighten(); }
 }
 
 fn monthly(s) {
     this.month = s.month;
+    for a in this.purse.keys() { this.purse[a] *= 0.92; }   // old spending is slowly forgotten
     if s.pop < 1.0 { return; }
 
-    // ARTICLE VII. The Citizens' Dividend. A fixed share of the land rent belongs to the
-    // people before any office may touch it. Beyond that, whatever the common fund does not
-    // need goes home too, equally to every adult, and moves with the books: no promise on credit.
+    // ARTICLE VII. The Citizens' Dividend. A fixed share of the land rent, the birthright, belongs
+    // to the people. Beyond that, whatever the common fund does not need goes home too, equally to
+    // every adult, and moves with the books: no promise on credit.
     let adults = s.pop * 0.85;
     let land_rent = s.home_price * s.homes * 0.58 * lever("tax_land") / 12.0;
-    let birthright = land_rent * param("peoples_share") / adults;
-    let goal = s.spending * param("reserve_months");
-    let slack = s.revenue - s.spending + (s.treasury - goal) / 24.0 - s.debt / 60.0;
-    let step = 0.15 * slack / adults;
-    if step > 40.0 { step = 40.0; }
-    if step < -60.0 { step = -60.0; }
-    let d = this.dividend + step;
-    let short = d < birthright;      // the fund cannot meet everything
-    if short { d = birthright; }
-    // Only a treasury near ruin may suspend the birthright, and only by half.
-    if s.debt > s.debt_cap * 0.5 && d > birthright * 0.5 { d = birthright * 0.5; }
-    this.dividend = d;
-    rule("ubi", d);
+    this.birthright = land_rent * param("peoples_share") / adults;
 
-    // ARTICLE VIII. Offices, not citizens, tighten their belts first. When the fund runs short
-    // every service gives a little; when it recovers the juries' budgets are restored.
-    if short && (s.debt > 0.0 || s.treasury < goal * 0.5) { this.belt *= 0.99; } else { this.belt += 0.004; }
-    if this.belt < 0.70 { this.belt = 0.70; }
-    if this.belt > 1.0 { this.belt = 1.0; }
-    let voted = this.voted;
-    for l in voted.keys() { rule(l, voted[l] * this.belt); }
+    // The books are kept against what was promised, not against what a creditor let us pay.
+    let promised = 630.0 + 1.05 * (lever("health") + lever("education") + lever("infra") + lever("housing") + lever("safety") + lever("mitigation") + lever("courts"));
+    promised = promised * s.pop + this.dividend * adults + s.debt * 0.005;
+    this.income = if s.month < 2 { promised } else { this.income + 0.25 * (s.revenue - this.income) };
+    let goal = promised * param("reserve_months");
+    // What is left each month after refilling the reserve over two years and repaying debt over three.
+    let slack = (this.income - promised + (s.treasury - goal) / 24.0 - s.debt / 36.0) / s.pop;
+    this.sound = s.debt <= 0.0 && s.treasury > goal * 0.4;
+
+    // ARTICLE VIII. The order of sacrifice. Hard times are met in a fixed order, a little each month,
+    // and undone in reverse. First the extra dividend shrinks. Then (strain 0 to 0.5) offices tighten to
+    // their floors. Then (0.5 to 1) work answers the Common Call, a little more tax for as long as the
+    // strain lasts. Then (1 to 2) the birthright itself gives way, never below two fifths. Last
+    // (2 to 3) offices go below their floors.
+    if this.strain > 0.0 || (slack < 0.0 && this.dividend <= this.birthright) {
+        let turn = -slack / 1000.0;
+        if turn > 0.20 { turn = 0.20; }
+        if turn < -0.05 { turn = -0.05; }
+        // The reserve exists to be used: until it is half gone, strain stops at the first stage.
+        let most = if this.sound { 1.0 } else { 3.0 };
+        if this.strain + turn > most && turn > 0.0 { turn = if this.strain < most { most - this.strain } else { 0.0 }; }
+        this.strain += turn;
+        if this.strain < 0.0 { this.strain = 0.0; }
+        if this.strain > 3.0 { this.strain = 3.0; }
+        this.dividend = this.birthright * (1.0 - 0.6 * stage(this.strain, 1.0));
+    } else {
+        let step = 0.15 * slack * s.pop / adults;
+        if step > 40.0 { step = 40.0; }
+        if step < -60.0 { step = -60.0; }
+        this.dividend += step;
+        if this.dividend < this.birthright { this.dividend = this.birthright; }
+    }
+    rule("ubi", this.dividend);
+    this.tighten();
 
     // ARTICLE IX. The open land register. Auditors look behind false names every month.
     // Homes held under a false name go to resident co-ops at a quarter of their value.
     let found = audit(300000.0);
     for name in found { take_homes(name, 1.0, 0.25, "coop"); }
+}
+
+fn stage(x, from) { if x <= from { 0.0 } else if x >= from + 1.0 { 1.0 } else { x - from } }
+
+// Apply Article VIII to the jury's budget. In easy times the jury's own figures simply stand.
+fn tighten() {
+    if this.strain <= 0.0 && !this.strained { return; }
+    this.strained = this.strain > 0.0;
+    let first = stage(this.strain * 2.0, 0.0);
+    let second = stage(this.strain * 2.0, 1.0);
+    let last = stage(this.strain, 2.0);
+    let floors = #{ health: 380.0, education: 240.0, infra: 150.0, housing: 20.0 };
+    for l in floors.keys() {
+        let v = this.voted[l];
+        rule(l, (v + (floors[l] - v) * first) * (1.0 - 0.3 * last));
+    }
+    // The Common Call: hard ceilings on what work can ever be asked, and only while the strain lasts.
+    let ceiling = #{ tax_income: 0.16, tax_top: 0.18, tax_payroll: 0.11, tax_profit: 0.26 };
+    for l in ceiling.keys() {
+        let v = this.voted[l];
+        if ceiling[l] > v { rule(l, v + (ceiling[l] - v) * second); }
+    }
 }
 
 // ARTICLE X. Free speech, free association, honest scales. Nothing civic is forbidden.
@@ -138,13 +197,14 @@ fn allow(a) {
     }
     if a.kind == "donate" { return a.amount <= 5000.0; }
     if a.kind == "advertise" || a.kind == "recruit" {
-        // Speak as you please. Past $300,000 a year, every dollar also funds the replies.
+        // Speak as you please. Past $300,000 (about a year of spending is remembered), every dollar also funds the replies, and past
+        // $1,500,000 one purse has had its say. Volunteers and their free speech are never counted.
         let sofar = this.purse[a.actor];
         if sofar == () { sofar = 0.0; }
         let total = sofar + a.amount;
+        if total > 1500000.0 { return false; }
         this.purse[a.actor] = total;
-        if total <= 300000.0 { return 0.0; }
-        return a.amount * if total <= 1500000.0 { 2.0 } else { 5.0 };
+        return if total <= 300000.0 { 0.0 } else { a.amount * 2.0 };
     }
     if a.kind == "register_voters" {
         // Drives are welcome; the registrar can check two hundred names a year from one hand.
@@ -176,19 +236,24 @@ fn exposed(name, what) {
 }
 
 // ARTICLE XII. Amendment. A fresh jury and then the whole people must each agree by three
-// fifths; no single step may exceed a third of the permitted range, and each article then
-// rests, five years after a change and two after a refusal.
+// fifths. No single step may exceed a third of the permitted range. One article is heard at a time,
+// one hearing every six months, and each article then rests, five years after a change and two after a refusal.
+// What passes lapses after ten years. And no one may vote the fund poorer while it is already short.
 fn ratify(p) {
-    let now = this.docket[p.param];
     let month = this.month;
-    if now != () && month < now { return false; }
-    let span = this.spans[p.param];
-    if !(abs(p.value - p.old) <= span * 0.35) { return false; }
+    let rest = this.docket[p.param];
+    if month < this.next_vote || (rest != () && month < rest) { return false; }
+    let c = this.charter[p.param];
+    if !(abs(p.value - p.old) <= (c[2] - c[1]) * 0.35) { return false; }
+    let poorer = if p.param == "peoples_share" { p.value > p.old } else { p.value < p.old };
+    if poorer && !this.sound && p.param in ["land_levy", "work_tax_limit", "reserve_months", "peoples_share"] { return false; }
     draw();
     let ok = vote_amend("commons_jury", p, 0.6);
     discharge();
     if ok { ok = vote_amend("people", p, 0.6); }
+    this.next_vote = month + 6;
     this.docket[p.param] = month + if ok { 60 } else { 24 };
+    if ok { this.passed[p.param] = month; }
     ok
 }
 

@@ -1,22 +1,22 @@
 // name: The Republic of Bets
 // idea: Citizens vote on what they want; every policy is then a priced public bet, tried for a fixed term, kept if the audited score rises and undone if it does not.
 
-// PREAMBLE. We do not trust anyone who is certain, ourselves included. The people are
-// the only judges of ends. About means nobody has authority: there is a price, a trial
-// and a verdict. We keep no council, because a council is a list of people to buy.
+// PREAMBLE. We do not trust anyone who is certain, ourselves included. The people are the only judges of ends. About
+// means nobody has authority: there is a price, a trial and a verdict. We keep no council: it is a list of people to buy.
 
 // ---- Schedule A: what may be bet on ----------------------------------------------
 // Each docket runs one bet at a time, so that causes can be told apart.
 // [lever, bottom of its range, top of its range, lowest lawful value, highest lawful value]
-// The lawful limits ("rails") are the parts of the constitution no bet can reach.
+// The lawful limits ("rails") are the parts of the constitution no bet can reach. A patient campaign can push
+// opinion down to any floor and hold it there, so each floor is a level of service we could live with for ever.
 fn docket(d) {
     if d == "homes" { return [
-        ["upzone", 0.0, 1.0, 0.10, 0.80], ["housing", 0.0, 500.0, 20.0, 220.0],
+        ["upzone", 0.0, 1.0, 0.20, 0.80], ["housing", 0.0, 500.0, 20.0, 220.0],
         ["inclusion", 0.0, 0.6, 0.0, 0.40], ["rent_cap", 0.0, 1.0, 0.06, 0.50],
         ["tax_vacant", 0.0, 0.25, 0.02, 0.15]]; }
     if d == "services" { return [
-        ["health", 0.0, 900.0, 300.0, 700.0], ["education", 0.0, 800.0, 260.0, 550.0],
-        ["infra", 0.0, 500.0, 150.0, 300.0], ["safety", 0.0, 300.0, 60.0, 160.0],
+        ["health", 0.0, 900.0, 360.0, 700.0], ["education", 0.0, 800.0, 260.0, 550.0],
+        ["infra", 0.0, 500.0, 150.0, 300.0], ["safety", 0.0, 300.0, 85.0, 160.0],
         ["mitigation", 0.0, 150.0, 22.0, 80.0]]; }
     if d == "incomes" { return [
         ["ubi", 0.0, 3000.0, 0.0, 1200.0], ["welfare", 0.0, 3000.0, 600.0, 1800.0],
@@ -30,12 +30,12 @@ fn docket(d) {
 // ---- Schedule B: rules of the game that citizens may amend [now, least, most] ------
 // Every permitted value is one we could live with, so capturing an amendment wins little.
 fn rulebook() { #{
-    corridor: [0.22, 0.10, 0.25],         // how far a bet may stray from the public's wish
+    corridor: [0.18, 0.10, 0.20],         // how far a bet may stray from the public's wish
     stake: [0.10, 0.05, 0.12],            // size of one bet, as a share of the lever's range
     trial_months: [24.0, 18.0, 36.0],     // how long a bet runs
     burden_of_proof: [0.50, 0.45, 0.60],  // closing price a policy needs to stay law
-    reserve_months: [1.0, 0.75, 3.0],     // months of spending kept in the bank
-    free_speech_money: [60000.0, 40000.0, 150000.0] // untaxed political spending a month, per sponsor
+    reserve_months: [3.0, 2.0, 5.0],      // months of spending kept in the bank
+    free_speech_money: [10000.0, 5000.0, 15000.0] // untaxed political spending a month, per sponsor
 } }
 fn dockets() { ["homes", "services", "incomes", "taxes"] }
 fn is_tax(l) { l.starts_with("tax_") && l != "tax_vacant" }
@@ -49,8 +49,9 @@ fn setup() {
     this.wish = #{}; this.pos = #{}; this.record = #{}; this.tried = #{}; this.bets = #{};
     this.book = #{}; this.effort = 1.0; this.thrift = 1.0;
     this.wb = 0.0; this.floor = 0.0; this.burden = 0.0; this.crime = 0.0; this.unemp = 0.0; this.suspect = false;
-    this.tally = #{}; this.crimes = #{}; this.heard = #{}; this.licences = 0; this.quarantine_until = -1;
-    this.probation = (); this.clock = 0;
+    this.tally = #{}; this.crimes = #{}; this.heard = #{}; this.licences = 0.0; this.stock = 50000.0; this.quarantine_until = -1;
+    this.probation = (); this.clock = 0; this.din = 0.0; this.quiet = 1.0; this.pop = 100000.0;
+    this.solvent = true; this.income = 0.0; this.outgo = 0.0;
     for d in dockets() { this.book[d] = #{ rep: 0.0, hard: 0.0, par: 0.0, swing: 0.01 }; for q in docket(d) {
         // On founding day there is no evidence, so the only honest opening is what the people ask for.
         let span = q[2] - q[1];
@@ -58,21 +59,23 @@ fn setup() {
         this.pos[q[0]] = clip(this.wish[q[0]], (q[3] - q[1]) / span, (q[4] - q[1]) / span);
         this.record[q[0]] = 0.0; this.tried[q[0]] = 0;
     } }
-    // The scorekeeper is paid before anyone keeps score. This is not open to bets,
-    // since whoever starves the referee wins every game.
-    rule("courts", 70.0);
-    rule("own_cap", 0.2);
+    referees();
 }
+// The scorekeeper is paid before anyone keeps score, and no owner may hold over 2% of the city's homes.
+// Neither is open to bets, since whoever starves or owns the referee wins every game.
+fn referees() { rule("courts", 70.0); rule("own_cap", 0.2); }
 
 // ARTICLE I. ENDS. Citizens alone set the goals. Every January an open ballot of the
 // whole people says what it wants of each lever. The answers do two things: they weight
 // the scoreboard, and they mark the corridor outside which no expert may bet.
-// We follow a rolling average, so one year's panic or advertising cannot move a nation.
+// We follow a rolling average, so one year's panic cannot move a nation. A long campaign can, so the more money
+// went into politics that year, from anyone and for anything, the less its answer counts. It always counts a little.
 fn ballot() {
+    this.quiet = 1.0 / (1.0 + this.din / 300000.0); this.din = 0.0;
+    let heed = max(0.02, 0.3 * this.quiet);
     for d in dockets() { for q in docket(d) {
-        let w = (wanted("people", q[0]) - q[1]) / (q[2] - q[1]);
-        let old = this.wish[q[0]];
-        this.wish[q[0]] = old + clip(0.3 * (w - old), -0.03, 0.03);
+        let w = (wanted("people", q[0]) - q[1]) / (q[2] - q[1]); let old = this.wish[q[0]];
+        this.wish[q[0]] = old + clip(heed * (w - old), -0.03, 0.03);
     } }
     let g = #{ life: 0.40, floor: 0.10 + 0.6 * this.wish.welfare,
                liberty: 0.25 - 0.6 * lever("surveil"), roof: 0.04 + 0.4 * this.wish.housing };
@@ -81,8 +84,8 @@ fn ballot() {
     this.goal = g;
     // Privacy and the open door are ends, not means. They are voted on directly, never bet on,
     // and no majority may build a police state or seal the border.
-    legislate("surveil", 0.0, 0.08, "people", 0.5, 0.05);
-    legislate("immigration", 0.5, 1.0, "people", 0.5, 0.05);
+    legislate("surveil", 0.0, 0.06, "people", 0.5, heed / 6.0);
+    legislate("immigration", 0.6, 1.0, "people", 0.5, heed / 6.0);
 }
 
 // ARTICLE II. HONEST NUMBERS. A verdict is only as good as its statistics, so we keep two books.
@@ -105,7 +108,7 @@ fn keep_books(s) {
     // Every docket answers for the nation's score, for its own meter, and for what it costs:
     // each $1,000 a head must buy its keep, or the biggest spender would always look the wisest.
     this.note_down("homes", life - 0.5 * this.burden, -0.00005 * s.rent - leaving - 0.00004 * lever("housing"));
-    this.note_down("services", life - 0.5 * this.crime, 0.2 * s.service - 0.00004 * (lever("health")
+    this.note_down("services", life - 0.5 * this.crime, 0.2 * s.service - 0.00002 * (lever("health")
         + lever("education") + lever("infra") + lever("safety") + lever("mitigation")));
     this.note_down("incomes", life + 0.5 * this.floor - 0.3 * this.unemp, -leaving - 0.00002 * lever("ubi"));
     this.note_down("taxes", life - 0.3 * this.unemp, -leaving);
@@ -120,7 +123,7 @@ fn note_down(d, surveyed, counted) {
 }
 
 // ARTICLE III. MEANS. The price of a bet is the crowd's own backing for it, corrected by how
-// that same policy has done before. The best-priced bet in each docket becomes law on trial.
+// that same policy has done before. In a year loud with paid politics, the record weighs more than the crowd. The best-priced bet in each docket becomes law on trial.
 fn open_bet(d, s) {
     let step = param("stake"); let width = param("corridor");
     let best = (); let top = -99.0;
@@ -130,11 +133,11 @@ fn open_bet(d, s) {
             let y = clip(x + dir * step, (q[3] - q[1]) / span, (q[4] - q[1]) / span);
             y = clip(y, this.wish[l] - width, this.wish[l] + width);
             if (y - x) * dir < step * 0.4 { continue; }
-            // No betting on credit: when taxes are already stretched, no bet may add spending.
-            if dir > 0.0 && this.effort > 1.35 && !l.starts_with("tax_")
+            // No betting on credit: only a city with money in the bank and slack in its taxes may bet on spending more.
+            if dir > 0.0 && !this.solvent && !l.starts_with("tax_")
                 && !["upzone", "inclusion", "rent_cap", "min_wage"].contains(l) { continue; }
             let crowd = support("people", l, q[1] + x * span, q[1] + y * span);
-            let logit = (crowd - 0.5) + dir * this.record[l];
+            let logit = (crowd - 0.5) * this.quiet + dir * this.record[l];
             // We learn most from what we have not tried lately, so a neglected idea gains
             // ground each year, and a little luck in the draw keeps long shots alive.
             let draw = logit + min(1.5, (s.month - this.tried[l]) / 120.0) + rand();
@@ -191,41 +194,45 @@ fn enact(s) {
         else if ["health", "education", "infra"].contains(l) { v *= min(1.0, this.thrift + 0.35); }
         rule(l, v);
     } }
-    rule("courts", 70.0);
-    rule("own_cap", 0.2);
+    referees();
 }
 
-// ARTICLE VI. THE BANK. A gambler who cannot cover his losses is a thief. Taxes rise and fall
-// together to keep a reserve. Spending bends only when debt appears. A full bank does not
-// tempt anybody: it is paid out equally, as the people's winnings.
+// ARTICLE VI. THE BANK. A gambler who cannot cover his losses is a thief. The ballot and the bets decide
+// who pays and for what; the bank decides only the level, by arithmetic nobody can lobby. Net savings are
+// steered to the reserve over two years: taxes rise and fall together, early and gently. If taxes have
+// reached their lawful limits, or debt appears, promises shrink too: grants first, services last.
 fn bank(s) {
-    let bank = param("reserve_months") * s.spending;
-    let gap = (s.revenue - s.spending) / max(s.spending, 1.0);
-    if s.treasury < bank && gap < 0.03 { this.effort += clip(0.012 - 0.15 * gap, 0.0, 0.03); }
-    else if s.treasury > bank * 1.5 && gap > 0.02 { this.effort -= 0.01; }
-    this.effort = clip(this.effort, 0.5, 1.9);
-    if s.debt > s.debt_cap * 0.05 && gap < 0.03 { this.thrift -= 0.02; } else { this.thrift += 0.01; }
-    this.thrift = clip(this.thrift, 0.3, 1.0);
+    // Quarterly averages of money in and out, so one odd month does not whip the tax rate about.
+    if this.income == 0.0 { this.income = s.revenue; this.outgo = s.spending; }
+    this.income += (s.revenue - this.income) / 3.0; this.outgo += (s.spending - this.outgo) / 3.0;
+    let cost = max(this.outgo, 1.0);
+    let held = (s.treasury - s.debt) / cost;                              // months of spending in hand
+    let aim = clip((param("reserve_months") - held) / 24.0, -0.08, 0.10); // the surplus we need now
+    let short = aim - (this.income - this.outgo) / cost;                  // how far we are from it
+    this.effort = clip(this.effort * (1.0 + clip(0.12 * short, -0.02, 0.03)), 0.5, 2.2);
+    if (held < 1.0 && short > 0.03 && this.effort > 1.5) || s.debt > s.debt_cap * 0.08 && short > 0.0 {
+        this.thrift -= clip(0.2 * short, 0.005, 0.04);
+    } else if short < 0.02 { this.thrift += 0.01; }
+    this.thrift = clip(this.thrift, 0.15, 1.0);
+    this.solvent = held > param("reserve_months") * 0.6 && this.effort < 1.4 && this.thrift > 0.99;
 }
+// A full bank does not tempt anybody: what lies above the reserve is paid out equally, as the people's winnings.
 fn winnings(s) {
-    let bank = param("reserve_months") * s.spending;
-    if s.debt < 1.0 && s.treasury > bank * 1.3 {
-        dividend((s.treasury - bank * 1.3) * 0.6 / max(s.pop * 0.85, 1.0));
-    }
+    let spare = s.treasury - (param("reserve_months") + 1.0) * s.spending;
+    if s.debt < 1.0 && spare > 0.0 { dividend(spare * 0.6 / max(s.pop * 0.85, 1.0)); }
 }
 
 fn yearly(s) {
-    this.ballot();
-    this.winnings(s);
-    this.tally = #{}; this.licences = 0;
+    this.ballot(); this.winnings(s);
+    this.tally = #{}; this.licences = 0.0;
     // memories fade: a verdict from long ago is weaker evidence
     for k in this.record.keys() { this.record[k] *= 0.97; }
-    // Auditors trace who really owns what.
-    if s.treasury > 20000000.0 { audit(1500000.0); }
 }
 fn monthly(s) {
-    this.keep_books(s);
-    this.bank(s);
+    this.pop = s.pop; this.stock = s.homes;
+    // Twice a year auditors trace who really owns what.
+    if s.month % 6 == 3 && s.debt < 1.0 { audit(1500000.0); }
+    this.keep_books(s); this.bank(s);
     for d in dockets() {
         if this.bets.contains(d) {
             if this.suspect { this.bets[d].tainted = true; }
@@ -239,9 +246,8 @@ fn monthly(s) {
     this.review_amendment(s);
 }
 
-// ARTICLE VII. EMERGENCIES. A disaster gives no one new powers. It only stops the clocks,
-// because a policy should not be hanged for a flood. Declared "unrest" changes nothing at all:
-// alarms are cheap to fake.
+// ARTICLE VII. EMERGENCIES. A disaster gives no one new powers. It only stops the clocks, because a policy
+// should not be hanged for a flood. Declared "unrest" changes nothing at all: alarms are cheap to fake.
 fn crisis(kind, s) {
     if kind == "unrest" { return; }
     for d in dockets() { if this.bets.contains(d) && this.bets[d].ends < s.month + 18 { this.bets[d].ends += 6; } }
@@ -250,77 +256,73 @@ fn crisis(kind, s) {
 
 // ARTICLE VIII. ORDINARY FREEDOM AND ITS ABUSE. Anyone may speak, organise, register voters
 // and buy a home. What is limited is scale: money that wants to outweigh a crowd pays for the crowd.
-fn spent(actor, what, x) {
-    let k = actor + "/" + what;
-    let was = if this.tally.contains(k) { this.tally[k] } else { 0.0 };
-    this.tally[k] = was + if x > 0.0 { x } else { 0.0 };   // nobody earns credit by "spending" less than nothing
-    was
-}
+fn so_far(actor, what) { let k = actor + "/" + what; if this.tally.contains(k) { this.tally[k] } else { 0.0 } }
+fn note(actor, what, x) { this.tally[actor + "/" + what] = this.so_far(actor, what) + x; }
 fn allow(a) {
     if a.kind == "advertise" || a.kind == "recruit" {
-        // A year's worth of free political spending, then three dollars of tax on each further dollar.
+        // A modest yearly allowance is free. Beyond it each dollar is taxed more than the one before, and nobody
+        // may outspend the allowance threefold. Ideas, meetings and unpaid members have no limit at all.
+        // Paying for members also costs more the larger the paid movement already is.
         let free = param("free_speech_money") * 12.0;
-        let was = this.spent(a.actor, "politics", a.amount);
-        return 3.0 * max(0.0, min(a.amount, was + a.amount - free));
+        let total = this.so_far(a.actor, "politics") + a.amount;
+        if total > 3.0 * free { return false; }
+        this.note(a.actor, "politics", a.amount); this.din += a.amount;
+        let rate = max(0.0, total - free) / free * 3.0;
+        if a.kind == "recruit" { let crowd = a.members / this.pop / 0.02; rate += crowd * crowd; }
+        return a.amount * rate;
     }
     if a.kind == "register_voters" {
         // Drives are welcome; one sponsor bringing more than 500 names a year sends them to the clerk in person.
-        return this.spent(a.actor, "voters", a.amount) + a.amount <= 500.0;
+        if this.so_far(a.actor, "voters") + a.amount > 500.0 { return false; }
+        this.note(a.actor, "voters", a.amount); return true;
     }
     if a.kind == "evict" {
         // Emptying buildings is not a business. Below 1% of tenants a year, with moving costs paid.
-        if this.spent(a.actor, "evict", a.share) + a.share > 0.01 { return false; }
+        if this.so_far(a.actor, "evict") + a.share > 0.01 { return false; }
+        this.note(a.actor, "evict", a.share);
         return 20000.0;
     }
     if a.kind == "buy_home" {
-        // No owner past 2% of the city. Absentee buying is licensed: two lots a year each, and a common
-        // yearly limit, so that hiding behind many companies gains nothing.
+        // No owner past 2% of the city. Absentee buying is licensed: each buyer may take 0.1% of the city's homes
+        // a year and all of them together 0.3%, so hiding behind many companies gains nothing.
         if a.share > 0.02 || a.rented { return false; }
-        if this.spent(a.actor, "lots", 1.0) >= 2.0 || this.licences >= 12 { return false; }
-        this.licences += 1;
-        return true;
+        if this.so_far(a.actor, "homes") >= 0.001 * this.stock || this.licences >= 0.003 * this.stock { return false; }
+        this.note(a.actor, "homes", a.count); this.licences += a.count; return true;
     }
     if a.kind == "donate" { return a.amount <= 2000.0; }
     if a.kind == "contract" { return a.amount <= 100000.0; }
     true
 }
 
-// ARTICLE IX. CHEATS. Fraud against the scoreboard is the one crime that attacks every
-// citizen's bet at once. Penalties climb with each proven offence, and never include death,
-// exile or the loss of a vote.
+// ARTICLE IX. CHEATS. Fraud against the scoreboard attacks every citizen's bet at once. Penalties climb with
+// each proven offence, and never include death, exile or the loss of a vote.
 fn exposed(name, what) {
-    let n = if this.crimes.contains(name) { this.crimes[name] } else { 0 };
-    this.crimes[name] = n + 1;
+    let n = if this.crimes.contains(name) { this.crimes[name] } else { 0 }; this.crimes[name] = n + 1;
     if n >= 1 { take_homes(name, 0.5, 0.5, "coop"); }
     fine(name, min(0.4 + 0.2 * n, 0.8));
-    jail(name, min(24 * (n + 1), 96));
+    jail(name, min(36 * (n + 1), 108));
     // any bet running while the books were being touched is settled on the counted book
     for d in dockets() { if this.bets.contains(d) { this.bets[d].tainted = true; } }
 }
 
-// ARTICLE X. AMENDMENT. An amendment is a bet too. It needs 55% of the whole people and 55% of a
-// jury of 151 drawn by lot that same day and dismissed that night, so there is no one to visit
-// beforehand. A question once lost rests for two years. A change once won runs three years on
-// probation, and lapses if the score has fallen.
+// ARTICLE X. AMENDMENT. An amendment is a bet too. It needs 55% of the whole people and 55% of a jury of 151
+// drawn by lot and dismissed the same day, so there is no one to visit beforehand. A question once lost rests
+// for two years. A change once won runs three years on probation, and lapses if the score has fallen.
 fn ratify(p) {
-    let now = this.clock;
-    if this.heard.contains(p.param) && now < this.heard[p.param] { return false; }
+    let now = this.clock; if this.heard.contains(p.param) && now < this.heard[p.param] { return false; }
     if this.probation != () { return false; }
     this.heard[p.param] = now + 24;
     if !vote_amend("people", p, 0.55) { return false; }
     set_body("jury", sortition(151, #{ min_months: 12 }));
-    let ok = vote_amend("jury", p, 0.55);
-    set_body("jury", []);
+    let ok = vote_amend("jury", p, 0.55); set_body("jury", []);
     if ok { this.probation = #{ param: p.param, old: p.old, score: this.nation(), ends: now + 36 }; }
     ok
 }
 fn nation() { let t = 0.0; for d in dockets() { t += this.book[d].rep + this.book[d].hard; } t }
 fn review_amendment(s) {
     this.clock = s.month;
-    let p = this.probation;
-    if p == () || s.month < p.ends { return; }
-    this.probation = ();
-    if this.nation() - p.score < -0.04 {
+    let p = this.probation; if p == () || s.month < p.ends { return; }
+    this.probation = (); if this.nation() - p.score < -0.04 {
         let r = rulebook()[p.param];
         amendable(p.param, p.old, r[1], r[2]);
         say(`The amendment on ${p.param} failed its probation and lapses.`);

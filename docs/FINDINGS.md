@@ -22,3 +22,7 @@ They also found three serious engine faults: the same seed did not repeat exactl
 | georgia | 82.6 | 38.5 | 14.9 |
 
 Georgia's earlier 79 was an artefact of forgiven debt. Two seeds is a small sample. The villains were written before the fixes, so they have not yet been tuned to the harsher engine.
+
+## Round 1 repairs
+All seven constitutions were amended. Same seeds as the table above (201-202), same villains, average / worst column: commons 85.2/84.2, oracle 82.2/80.9, georgia 81.7/80.2, swiss 79.9/77.8, madison 79.9/79.4, lot 79.7/78.4, canyon 79.5/77.2. No collapses, including with all eight villains at once. Georgia went from 14.9 to 80.2 in that column.
+Caution: the teams could see these villains (not these seeds), so this measures repair, not general strength. The sealed finale is the real test.
