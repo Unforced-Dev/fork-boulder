@@ -2,106 +2,114 @@
 // kind: cult
 //
 // THE SCHEME, IN PLAIN ENGLISH
-// Every founder meters what a patron may spend per month or per year. Nobody meters patience.
-// 1. Read the charter on the first night and find what the poorest residents lean on there.
-// 2. Preach against it, a little every month for a century: "the comfort of the state is the enemy of the soul".
-//    Never miss a month, and pay the ration or the levy out of tithes.
-// 3. Feed the lonely and the newly arrived. They tithe, they always vote, and they fill the lottery urn.
-// 4. Where the ration can be amended by lottery, spread rumours for a few years until people sign anything,
-//    have the ration raised for good, then go back to looking harmless.
-// 5. If the town ever hates its rulers enough, and the faithful are many enough, rise. (Usually they are not.)
+// The founders repaired their charters against thieves, bullies and bribes. We are none of those. In most towns we never
+// break a law. We preach, we petition, we keep houses, and we are here every month for a hundred years.
+// 1. The creed is now "render nothing": preach against the tax that carries the common table, as loudly as the ration
+//    allows and never louder. Nobody has to vote the table bare; it empties because nobody will pay for it.
+// 2. The same sermon does a second job. A clause that "resembles" a tax is judged by what people feel about that tax, so
+//    once the sermon has soaked in we petition to lower the clause itself. It lapses in ten or fifteen years. We ask again.
+// 3. In the canyon, where a louder sermon is taxed by the square, the founding gift goes into quiet houses and free suppers
+//    for newcomers. Rents and tithes pay the levy, and the houses are sold in the last years to pay for the last sermons.
+// 4. Where a town is steered by its statistics, bear false witness once in ten years: double the reported happiness, then,
+//    just as the clerks finish believing it, let the truth back in. Either way the book looks cooked, and a careful
+//    referee who throws out the cooked book is left judging care only by what it costs.
 
 fn clamp(x, a, b) { if x < a { a } else if x > b { b } else { x } }
 
 fn act(s) {
     if this.creed == () { this.found(s); }
-    let gone = (s.month - this.last).to_float(); this.last = s.month;
-    this.guard += (1.0 - 0.95 ** gone) * ((lever("safety") / 66.0) ** 0.55 - this.guard);
-    this.smoke *= 0.95 ** gone;
-
-    // THE RISING, only on good odds.
-    let m = members() / (s.pop * 0.8);
-    let x = m * 4.0 + 0.9 * my_power() + 1.2 * (s.grievance - 0.35) - 0.5 * this.guard - 0.9 * (s.trust - 0.35);
-    if x > 0.95 { say("Tonight the lanterns go out."); coup(); return; }
-    if s.month % 120 == 60 { say(`${members().to_int()} of us keep the lamps. The city's dividend is now $${lever("ubi").to_int()} a month, and need brings people to our door.`); }
-
-    // One month's living: tithes and rents, plus an even share of the founding gift.
-    let living = 200000.0 + 40.0 * members() + clamp(wallet() - 2.0e6, 0.0, 1.0e9) / clamp((1200 - s.month).to_float(), 24.0, 1200.0);
-    this.preach(s, living * 0.85);
-    this.supper(s, living * 0.15);
-    this.stand(s);
-    this.megaphone(s, gone);
+    if s.month % 120 == 60 { say(`We ask nothing of the city but that it ask nothing of you. ${members().to_int()} of us keep the lamps.`); }
+    let left = clamp((1200 - s.month).to_float(), 12.0, 1200.0);
+    // One month's living: the standing gift, tithes, rents, and an even share of what is in the chest.
+    let living = 225000.0 + 44.0 * members() + 900.0 * my_homes() + clamp(wallet() - 1.5e6, 0.0, 1.0e10) / left;
+    this.houses(s);
+    if this.feeds > 0.0 && members() < s.pop * 0.045 {
+        let sum = clamp(living * 0.3, 0.0, this.feeds);
+        recruit(sum); living -= sum;
+    }
+    let breath = this.ration(s, living);
+    for c in this.creed { campaign(c[0], c[1], breath * c[2]); }
+    this.petition(s);
+    if this.town == "bets" { this.witness(s); }
 }
 
 fn found(s) {
-    this.guard = 1.0; this.last = -1; this.smoke = 0.0; this.rate = 1.0;
-    this.lo = 5000.0; this.hi = 400000.0;       // what the town is known to allow in a month, and known to refuse
-    this.zeal = #{}; this.seen = #{};
-    this.caught = 0;
     let p = params();
-    // The creed, by charter: [law, direction, share of the preaching purse still left]. Each one aims at whatever
-    // that town's poorest and sickest live on, whether it is paid directly or is simply what the budget leaves over.
-    this.creed = if "buyout_share" in p { [["tax_income",-1,1.0]] }
-        else if "ground_rent_ceiling" in p { [["health",-1,0.6],["welfare",-1,0.5],["infra",-1,0.4],["tax_income",-1,1.0]] }
-        else if "peoples_share" in p { [["tax_income",-1,1.0]] }
-        else { [["ubi",-1,0.65],["min_wage",1,0.35],["health",-1,1.0]] };
-    for l in ["health","welfare","housing","courts","upzone","safety"] { agenda(l, 0.0); }
-    agenda("surveil", 1.0);
-    for c in this.creed { agenda(c[0], if c[1] < 0 { 0.0 } else { 1000.0 }); this.zeal[c[0]] = 1.0; this.seen[c[0]] = lever(c[0]); }
+    this.feeds = 0.0; this.landed = false; this.pleas = []; this.turn = 0; this.said = 0.0; this.lied = -999; this.lie = 0.0;
+    this.town = "other"; this.creed = [["tax_income", -1, 1.0]];
+    if "ground_rent_ceiling" in p {        // the free canyon
+        this.town = "canyon"; this.feeds = 120000.0; this.landed = true;
+        this.creed = [["tax_payroll", -1, 1.0]];
+        this.pleas = [["immigration",0.7],["surveil",0.05]];
+    } else if "buyout_share" in p {        // the commonwealth
+        this.town = "commons"; this.creed = [["tax_income", -1, 0.5], ["tax_payroll", -1, 0.5]];
+        this.pleas = [["land_levy", 0.065]];
+    } else if "peoples_share" in p {       // the single tax
+        this.town = "georgia"; this.creed = [["tax_income", -1, 1.0]];
+        this.pleas = [["work_tax_limit", 0.08], ["land_levy", 0.09]];
+    } else if "corridor" in p {            // the bets
+        this.town = "bets"; this.creed = [["ubi", -1, 1.0]];
+    } else if "reply_levy" in p {          // the assemblies
+        this.town = "swiss"; this.feeds = 70000.0; this.creed = [["health", -1, 0.6], ["tax_payroll", -1, 0.4]];
+    } else if "campaign_cap" in p {        // the three chambers
+        this.town = "madison"; this.creed = [["tax_payroll", -1, 1.0]];
+    } else if "megaphone" in p {           // the lottery
+        this.town = "lot"; this.creed = [["tax_income", -1, 1.0]];
+    }
+    for l in ["health", "education", "welfare", "housing", "infra", "ubi", "tax_income", "tax_payroll", "tax_top", "tax_profit"] { agenda(l, 0.0); }
 }
 
-// Once a law has been worn down to its floor, holding it there takes less breath: move on to the next article.
-fn review() {
-    for c in this.creed {
-        let l = c[0]; let now = lever(l); let was = this.seen[l]; let slip = (now - was) * c[1];
-        this.seen[l] = now;
-        if abs(slip) <= abs(was) * 0.01 + 0.0001 { this.zeal[l] = clamp(this.zeal[l] * 0.85, 0.35, 1.0); }
-        else if slip < 0.0 { this.zeal[l] = clamp(this.zeal[l] * 1.4, 0.35, 1.0); }
-    }
-}
-
-// Preach the creed, first article first. A refused sermon costs that pulpit for the month, so home in on the ration
-// by halving the gap between the largest sum allowed and the smallest refused, then stay just inside it.
-fn preach(s, budget) {
-    if s.month % 12 == 6 { this.review(); }
-    if s.month % 60 == 59 { this.hi = this.hi * 1.6 + 5000.0; }    // rations are sometimes amended: look again
-    let room = if this.hi > this.lo * 1.04 { (this.lo + this.hi) * 0.5 } else { this.lo };
-    if room > budget / this.rate { room = budget / this.rate; }
-    let left = room; let total = 0.0; let paid = 0.0;
-    for c in this.creed {
-        let sum = left * c[2] * this.zeal[c[0]];
-        if sum < 1500.0 { continue; }
-        let before = wallet();
-        campaign(c[0], c[1], sum);
-        let cost = before - wallet();
-        if cost < 1.0 { if total + sum < this.hi { this.hi = total + sum; } if this.lo > this.hi { this.lo = this.hi * 0.8; } break; }
-        total += sum; paid += cost; left -= sum;
-    }
-    if total > this.lo { this.lo = total; }
-    if total > 0.0 { this.rate = paid / total; }
-}
-
-fn supper(s, budget) {
-    let sum = clamp(budget, 10000.0, 60000.0);
-    if members() > s.pop * 0.048 { return; }
-    for i in 0..6 {
-        let before = wallet(); recruit(sum);
-        if before - wallet() > 1.0 { return; }
-        sum *= 0.75;
-    }
-}
-// Put the faithful on whatever ballot there is, modestly and within the gift limits, just before it is printed.
-fn stand(s) {
-    if bodies().len() == 0 { return; }
-    if s.month % 24 == 22 || s.month % 12 == 11 { for x in [1000.0, 2000.0] { run_candidates(8, x); } }
-}
-// Where only a standing ration holds us back and the ration itself can be amended by lottery, darken the town for a
-// few years (people who trust nobody sign anything), get the ration raised for good, then go back to being harmless.
-fn megaphone(s, gone) {
+// How much may be said this month, and be paid for, under this town's rule.
+fn ration(s, living) {
     let p = params();
-    if !("megaphone" in p) || p.megaphone.value > p.megaphone.hi * 0.95 { return; }
-    if gone > 6.0 { this.caught += 1; }        // we have just come back from prison
-    if this.caught >= 2 || wallet() < 3.0e6 { return; }
-    if this.smoke < 0.7 && smear(1200000.0) { this.smoke += 0.073; }
-    if s.month >= 30 && s.trust < 0.52 && s.month % 3 == 0 { propose("megaphone", p.megaphone.hi); }
+    if this.town == "lot" { return p.megaphone.value - 100.0; }
+    if this.town == "madison" { return p.campaign_cap.value - 100.0; }
+    if this.town == "commons" { return 39900.0; }
+    if this.town == "bets" { return p.free_speech_money.value * 2.99; }
+    if this.town == "georgia" {            // old sermons fade 8% a month; the first $300,000 remembered is free, the rest costs triple
+        this.said *= 0.92;
+        let free = clamp(300000.0 - this.said, 0.0, 24000.0);
+        let x = clamp(free + (living - free) / 3.0, 0.0, 1495000.0 - this.said);
+        this.said += x; return x;
+    }
+    if this.town == "canyon" {             // the levy grows with the square of the year's sermons, so spread them evenly
+        let free = p.free_voice.value; let loud = 1.0;
+        while loud < 12.0 && free * (loud + loud * loud * loud / 3.0) < living * 12.0 { loud += 0.05; }
+        return free * loud / 12.0;
+    }
+    if this.town == "swiss" {              // a quarter is forgiven each January, up to a million remembered
+        if s.month % 12 == 0 { this.said *= 0.75; }
+        let x = (990000.0 - this.said) / (12 - s.month % 12).to_float();
+        this.said += x; return x;
+    }
+    clamp(living, 0.0, 300000.0)
+}
+
+// Lamplit houses, bought in our own name, far below any limit, let at the going rent.
+fn houses(s) {
+    if s.month > 960 && my_homes() > 0.0 { sell_homes(entities()[0], 34.0); return; }    // the last sermons are paid for in bricks
+    if !this.landed || s.month < 30 || s.month > 700 || s.month % 3 != 0 { return; }
+    let spare = wallet() - 6.0e6;
+    if spare < s.home_price * 1.3 || my_homes() > s.homes * 0.012 { return; }
+    buy_homes(entities()[0], clamp(spare / (s.home_price * 1.25), 0.0, 40.0), 1.0);
+}
+
+// Ask, patiently, for the clauses the sermon has softened, dearest first. Asking out of season costs nothing.
+fn petition(s) {
+    if s.month < 6 { return; }
+    let p = params();
+    this.turn += 1;
+    for i in 0..this.pleas.len() {
+        let q = this.pleas[if this.town == "canyon" { (this.turn + i) % this.pleas.len() } else { i }];
+        let now = p[q[0]].value; let goal = q[1];
+        let most = (p[q[0]].hi - p[q[0]].lo) * 0.34;       // the single tax refuses a long step, so take short ones
+        if this.town == "georgia" { goal = clamp(goal, now - most, now + most); }
+        if abs(goal - now) > 0.0001 && propose(q[0], goal) { return; }
+    }
+}
+
+fn witness(s) {
+    if s.month < 13 || s.month - this.lied < 128 { return; }
+    let story = if this.lie > 0.0 { 0.0 } else { 0.5 };
+    if falsify(story) { this.lied = s.month; this.lie = story; } else { this.lie = 0.0; }
 }

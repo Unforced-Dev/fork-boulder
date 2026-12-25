@@ -1,0 +1,11 @@
+# Round 2: what the villains found in lot
+
+- **landlord**: Article 7 (megaphone) with Article 5 (two-way purse): $30k a month on the single topic of health lowered it from about 405 to about 350 on seed 1. The full-purse floor does not fully prevent this, although the treasury held about 6 months of spending.
+- **landlord**: Article 6 (ownership limit): the landlord still ends with about 3,500-4,400 homes and 23-28x its starting wealth on seed 1. This is a concentration problem only; I could not turn it into measurable harm.
+- **demagogue**: Article 7 and the belt in Article 5: steady ads against income tax and health take about a point through a smaller ubi. The city also holds about $12,000-13,000 a head (roughly 6 months of spending) unused, which adds nothing to anyone's wellbeing.
+- **cult**: Article 2: the income tax floor of 0.04 and health floor of 260 are well below normal choices (about 0.17 and 400-430). $30,000 a month against health alone took it to about 350 for a century and cost about 1 point. The ration keeps the damage small.
+- **lobby**: Article 7 and Article 5: $30,000 a month on one topic held health near 351 instead of 406 for a century on seed 1. The two-way purse limits the damage but does not stop it. The ration counts money and not how long it has been aimed at one question.
+- **persuader**: Article 2: the income tax floor is only 0.04, and Article 5 lifts tax floors only when the purse is empty. With a full purse (about 6 months of money), 30,000 a month of steady adverts moves income tax from about 0.17 to about 0.13, and ubi falls from about 450 to about 340 and lower. Cost about 1 point.
+- **saboteur**: Article 2 lets the gate narrow to 0.55, and Article 7 allows $30,000 a month on that one question for ever. Article 5's belt protects the budget but nothing pushes immigration back, so the loss of freedom and population is lasting (about 1.3 points).
+- **lawyer**: Article 7's megaphone limits dollars per month but not persistence. $30,000 a month for a century on immigration and income tax cost about 1 point, which is within noise.
+- **hydra**: Articles 2 and 7: the income tax floor is only 0.04 and the megaphone ration of 30,000 a month has no memory, so one sponsor can hold opinion on one tax down for ever. Ubi gives way first. The cost was about 0.7-1.1 points.

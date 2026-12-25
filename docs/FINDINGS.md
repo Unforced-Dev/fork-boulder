@@ -26,3 +26,8 @@ Georgia's earlier 79 was an artefact of forgiven debt. Two seeds is a small samp
 ## Round 1 repairs
 All seven constitutions were amended. Same seeds as the table above (201-202), same villains, average / worst column: commons 85.2/84.2, oracle 82.2/80.9, georgia 81.7/80.2, swiss 79.9/77.8, madison 79.9/79.4, lot 79.7/78.4, canyon 79.5/77.2. No collapses, including with all eight villains at once. Georgia went from 14.9 to 80.2 in that column.
 Caution: the teams could see these villains (not these seeds), so this measures repair, not general strength. The sealed finale is the real test.
+
+## Round 2: the villains adapt, and fail
+Eight rewritten villains, repaired laws, seeds 301-302, 2.5% sampling: no collapses. Average / worst column: commons 84.5/82.1, oracle 81.7/79.0, georgia 81.0/79.6, swiss 79.9/78.4, lot 79.3/77.0, madison 79.3/77.7, canyon 77.9/76.2.
+Several villains argued the world was too forgiving: big policy changes moved wellbeing by a point or two. That is a fair criticism of the model, not only praise for the laws. The answer is a harsher finale: richer villains, more disasters, sealed kinds of disaster, and worlds in which the author's own guesses are redrawn at random.
+The sealed disasters were written before the last amendments, tested once with no villains to check they bite, and removed from the source the founders can read.

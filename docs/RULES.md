@@ -84,5 +84,11 @@ Starts with about $74M plus $230k a month, rents and $45 per follower. `wallet()
 - `allow` for buy_home gets `a.count`: how many real homes this one act stands for (it depends on the simulation's sampling). Count homes with it, not calls.
 - smear, bribe, threaten, falsify, false_alarm, evade and coup never ask `allow`: they are crimes, deterred only by courts, surveillance and your `exposed` hook.
 
+## Rule changes before the finale
+- Finale conditions you can test: `--harsh 1.5` (disasters 1.5x as frequent), `--wealth 3` (villains start with and earn 3x as much), `--worlds 0-5` (world 0 is the standard model; every other number redraws the author's guesses: what people want, what wellbeing is made of, how strongly taxes, ads and distrust bite). A good constitution should not depend on world 0.
+- The finale also has kinds of disaster that do not exist in this source yet. `crisis` will be called with names you have never seen.
+- Fixed: vacancy and property taxes on empty homes are now paid by their owners; a falsified statistic fades (half gone in a year) unless repeated; debt can reach exactly zero; the debt cap grows with population; `audit` no longer names a villain's openly held company; a tiny seizure no longer angers the whole city; sponsored candidates must meet the election's own rules.
+- `allow` for advertise now gets `a.lever`.
+
 ## Fair play
 Win by institutional design, not by exploiting a simulator mistake. If you find behaviour that is plainly a bug (free money, impossible outcomes), report it and do not rely on it.
