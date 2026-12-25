@@ -90,5 +90,8 @@ Starts with about $74M plus $230k a month, rents and $45 per follower. `wallet()
 - Fixed: vacancy and property taxes on empty homes are now paid by their owners; a falsified statistic fades (half gone in a year) unless repeated; debt can reach exactly zero; the debt cap grows with population; `audit` no longer names a villain's openly held company; a tiny seizure no longer angers the whole city; sponsored candidates must meet the election's own rules.
 - `allow` for advertise now gets `a.lever`.
 
+## Unsealed after the finale
+`--sealed 1` adds drought, refugees, automation, bank failure, a cyberattack on tax records and earthquakes, with drought growing likelier over the century. Summaries also report `hollow` (share of months with average service under 0.6) and `low_trust`.
+
 ## Fair play
 Win by institutional design, not by exploiting a simulator mistake. If you find behaviour that is plainly a bug (free money, impossible outcomes), report it and do not rely on it.

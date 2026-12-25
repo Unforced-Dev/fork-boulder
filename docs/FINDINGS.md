@@ -31,3 +31,24 @@ Caution: the teams could see these villains (not these seeds), so this measures 
 Eight rewritten villains, repaired laws, seeds 301-302, 2.5% sampling: no collapses. Average / worst column: commons 84.5/82.1, oracle 81.7/79.0, georgia 81.0/79.6, swiss 79.9/78.4, lot 79.3/77.0, madison 79.3/77.7, canyon 77.9/76.2.
 Several villains argued the world was too forgiving: big policy changes moved wellbeing by a point or two. That is a fair criticism of the model, not only praise for the laws. The answer is a harsher finale: richer villains, more disasters, sealed kinds of disaster, and worlds in which the author's own guesses are redrawn at random.
 The sealed disasters were written before the last amendments, tested once with no villains to check they bite, and removed from the source the founders can read.
+
+## The sealed finale
+Frozen texts (checksums in docs/history/frozen_md5.txt, unchanged). Villains 3x as rich, disasters 1.5x as frequent, six unseen kinds of disaster, redrawn worlds. 1,152 centuries, 4% sampling.
+
+| | score | survived | calm | 5 sealed at once | all 13 at once (24 redrawn worlds) | all 13 (standard world, 12 histories) |
+|---|---|---|---|---|---|---|
+| georgia | 77.3 | 97% | 77.8 | 76.3 | 74.3 | 77.6 |
+| commons | 77.2 | 94% | 78.2 | 76.3 | 75.1 | 75.4 |
+| oracle | 75.5 | 96% | 76.3 | 72.5 | 73.0 | 75.4 |
+| madison | 73.8 | 96% | 74.5 | 71.2 | 71.7 | 73.4 |
+| lot | 73.4 | 96% | 74.6 | 70.5 | 72.9 | 72.6 |
+| swiss | 73.0 | 94% | 75.7 | 70.2 | 68.3 | 71.5 |
+| canyon | 72.0 | 77% | 71.5 | 70.6 | 67.1 | 73.6 |
+| status_quo | 27.9 | 6% | 38.4 | 22.9 | 6.6 | 6.4 |
+
+- **Georgia and commons are tied.** Paired over 96 world-histories (finale plus the 48-world calm check) the difference is +0.44, 95% interval -0.23 to 1.16. Both beat oracle (by 1.9 and 1.5; intervals exclude zero). Within single test sets the top three are not always separable.
+- Across 2,000 random scoring rules one of the two always came first (georgia 70%, commons 30% of rules, finale data).
+- No villain ever seized power in the finale. Among the seven, 61 of 68 collapses were votes to rejoin the United States; 7 were insolvency.
+- Single sealed villains changed scores by less than a point on average; all five together cost 3. World 204 broke all seven at least once.
+- The control is a one-page charter that was never repaired, and three villain scripts error on it because it has no amendable clauses. Its low score says little about real councils.
+- Persuasion may be too weak in this model, and policy effects on wellbeing are small. Survival differences are more meaningful than small score differences.
